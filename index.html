@@ -1,0 +1,2696 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>APEX MOTO SIM — 10 Bikes (100cc–1000cc) Mobile &amp; PC Simulator</title>
+  <style>
+    :root {
+      --accent: #ff3b2f;
+      --green: #22d66e;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --bg-glass: rgba(10, 14, 22, 0.80);
+      --border-glass: rgba(255, 255, 255, 0.15);
+    }
+    * {
+      box-sizing: border-box; margin: 0; padding: 0;
+      user-select: none; -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      background: #070a10;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #f1f5f9;
+    }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+
+    #speed-vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 10;
+      background: radial-gradient(circle, transparent 54%, rgba(0, 0, 0, 0.62) 100%);
+      opacity: 0; transition: opacity 0.16s;
+    }
+
+    #alert-banner {
+      position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94);
+      border: 2px solid var(--amber);
+      color: #fde68a; padding: 8px 18px; border-radius: 99px;
+      font-size: 13px; font-weight: 800; letter-spacing: 0.6px;
+      z-index: 40; pointer-events: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      animation: pulseAlert 0.9s infinite;
+      display: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+    }
+    @keyframes pulseAlert { 50% { transform: translateX(-50%) scale(1.04); opacity: 0.85; } }
+
+    /* Top Bar */
+    .top-bar {
+      position: fixed; top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 25; gap: 8px;
+    }
+    .panel {
+      background: var(--bg-glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border-glass);
+      border-radius: 13px;
+      padding: 9px 12px;
+      pointer-events: auto;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .header-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .badge-cc {
+      background: linear-gradient(135deg, #ff3b2f, #c81e14);
+      color: #fff; font-size: 10.5px; font-weight: 900;
+      padding: 2px 7px; border-radius: 5px; letter-spacing: 0.5px;
+    }
+    .brand { font-weight: 900; font-size: 13.5px; letter-spacing: 0.6px; color: #fff; }
+    .bike-type-pill {
+      font-size: 9.5px; font-weight: 700; color: #93c5fd;
+      background: rgba(59, 130, 246, 0.16); border: 1px solid rgba(59, 130, 246, 0.35);
+      padding: 1px 6px; border-radius: 99px;
+    }
+    .sub-brand { font-size: 10.5px; color: #94a3b8; margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+    .btn-row { display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap; }
+    .btn {
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #e2e8f0; padding: 5px 8px; border-radius: 7px;
+      font-size: 10.5px; font-weight: 700; cursor: pointer; transition: 0.12s;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn.active { background: var(--accent); border-color: #ff6b61; color: #fff; }
+    .btn.green { background: #14964c; border-color: #2ecc71; color: #fff; }
+    .btn.blue { background: #2563eb; border-color: #60a5fa; color: #fff; }
+    .btn.amber { background: #d97706; border-color: #fbbf24; color: #fff; }
+
+    /* Minimap */
+    #minimap-wrap { padding: 5px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    #minimap { width: 110px; height: 110px; border-radius: 8px; background: rgba(6, 9, 15, 0.72); }
+    .odo-text { font-size: 9.5px; color: #94a3b8; font-family: monospace; }
+
+    /* Desktop Keyboard Help */
+    #help-box {
+      position: fixed; top: 118px; left: 10px; width: 290px;
+      font-size: 11.5px; line-height: 1.55; z-index: 25;
+    }
+    .help-title {
+      font-weight: 800; font-size: 11.5px; color: #fff;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px;
+    }
+    .key-row { display: flex; justify-content: space-between; align-items: center; }
+    .key-badge {
+      display: inline-block; background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 5px;
+      padding: 0 6px; font-family: monospace; font-size: 10.5px; font-weight: 700; color: #fff;
+    }
+
+    /* =====================================================================
+       MOBILE & TOUCH ERGONOMIC CONTROLS (Swipe Sliders + Steer + Cluster)
+    ===================================================================== */
+    .touch-zone-left {
+      position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 10px;
+      display: flex; align-items: flex-end; gap: 8px;
+      z-index: 30; pointer-events: auto;
+    }
+    .touch-zone-right {
+      position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); right: 10px;
+      display: flex; align-items: flex-end; gap: 8px;
+      z-index: 30; pointer-events: auto;
+    }
+
+    /* Analog Swipe Slider (Throttle, Brake, Clutch) */
+    .swipe-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .swipe-slider {
+      width: 58px; height: 158px;
+      background: rgba(10, 14, 22, 0.78);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-radius: 16px;
+      position: relative; overflow: hidden;
+      touch-action: none; cursor: ns-resize;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+    }
+    .swipe-fill {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 0%;
+      pointer-events: none; transition: height 0.02s linear;
+    }
+    .fill-throt { background: linear-gradient(to top, rgba(22, 163, 74, 0.85), rgba(74, 222, 128, 0.95)); }
+    .fill-brake { background: linear-gradient(to top, rgba(185, 28, 28, 0.85), rgba(248, 113, 113, 0.95)); }
+    .fill-clutch { background: linear-gradient(to top, rgba(217, 119, 6, 0.85), rgba(251, 191, 36, 0.95)); }
+
+    .swipe-knob {
+      position: absolute; left: 4px; right: 4px; bottom: 4px; height: 18px;
+      background: rgba(255, 255, 255, 0.88);
+      border-radius: 8px; pointer-events: none;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .swipe-knob::after {
+      content: ""; width: 22px; height: 3px; border-radius: 2px; background: #1e293b;
+    }
+    .swipe-pct {
+      position: absolute; top: 6px; left: 0; right: 0; text-align: center;
+      font-size: 10px; font-weight: 900; color: rgba(255,255,255,0.9);
+      pointer-events: none; text-shadow: 0 1px 3px #000; font-family: monospace;
+    }
+    .swipe-hint {
+      position: absolute; top: 50%; left: 0; right: 0; transform: translateY(-50%);
+      text-align: center; font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.45);
+      pointer-events: none; letter-spacing: 0.5px; line-height: 1.25;
+    }
+    .slider-lbl { font-size: 10px; font-weight: 800; color: #cbd5e1; letter-spacing: 0.5px; text-shadow: 0 1px 3px #000; }
+
+    .clutch-lock-btn {
+      width: 58px; padding: 4px 0; border-radius: 8px;
+      background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22);
+      color: #fde68a; font-size: 9.5px; font-weight: 800; cursor: pointer;
+      touch-action: manipulation;
+    }
+    .clutch-lock-btn.locked { background: #d97706; border-color: #fde68a; color: #fff; }
+
+    /* Gear Shifter Pad (Tap OR Swipe Up/Down) */
+    .gear-pad {
+      width: 60px; height: 158px;
+      background: rgba(10, 14, 22, 0.80);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+      padding: 5px; touch-action: none;
+    }
+    .gear-step-btn {
+      width: 100%; height: 48px; border-radius: 10px;
+      background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.18);
+      color: #fff; font-size: 13px; font-weight: 900; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
+    }
+    .gear-step-btn:active { background: rgba(59, 130, 246, 0.75); }
+    .gear-step-btn span { font-size: 8.5px; color: #94a3b8; font-weight: 700; }
+    .gear-pad-center {
+      font-size: 24px; font-weight: 900; color: var(--green); line-height: 1;
+      pointer-events: none;
+    }
+    .gear-pad-center.in-gear { color: #fff; }
+
+    /* Analog Steer Swipe Pad */
+    .left-stack { display: flex; flex-direction: column; gap: 7px; align-items: flex-start; }
+    .quick-pills { display: flex; gap: 6px; }
+    .mini-act-btn {
+      height: 36px; padding: 0 11px; border-radius: 10px;
+      background: rgba(10, 14, 22, 0.82); border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #fff; font-size: 10.5px; font-weight: 800; cursor: pointer; touch-action: none;
+    }
+    .mini-act-btn:active, .mini-act-btn.pressed { background: #2563eb; border-color: #93c5fd; }
+
+    .steer-pad {
+      width: 142px; height: 68px;
+      background: rgba(10, 14, 22, 0.80);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-radius: 16px; position: relative;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px; touch-action: none; overflow: hidden;
+    }
+    .steer-arrow { font-size: 20px; font-weight: 900; color: rgba(255,255,255,0.65); pointer-events: none; }
+    .steer-label { font-size: 9.5px; font-weight: 800; color: #94a3b8; letter-spacing: 0.6px; pointer-events: none; }
+    .steer-indicator {
+      position: absolute; top: 6px; bottom: 6px; left: 50%; width: 22px;
+      transform: translateX(-50%);
+      background: rgba(56, 189, 248, 0.55); border: 1px solid #7dd3fc;
+      border-radius: 8px; pointer-events: none;
+    }
+
+    /* Center Digital Instrument Cluster */
+    .cluster-card {
+      position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%;
+      transform: translateX(-50%);
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 15px; min-width: 290px;
+      background: linear-gradient(155deg, rgba(13, 18, 28, 0.90), rgba(7, 10, 16, 0.94));
+      z-index: 24; pointer-events: none;
+    }
+    .gear-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .gear-box {
+      width: 52px; height: 60px;
+      background: #080c13; border: 2px solid #28354a; border-radius: 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow: inset 0 0 14px rgba(0,0,0,0.8);
+    }
+    .gear-label { font-size: 8.5px; color: #64748b; font-weight: 800; letter-spacing: 1px; }
+    .gear-val { font-size: 32px; font-weight: 900; line-height: 1.05; color: var(--green); }
+    .gear-val.in-gear { color: #f8fafc; }
+    .gear-ladder { display: flex; gap: 2.5px; font-size: 9px; font-weight: 800; font-family: monospace; }
+    .g-pip { padding: 1px 3.5px; border-radius: 3px; background: #161f30; color: #475569; }
+    .g-pip.active-n { background: #10b981; color: #052e16; }
+    .g-pip.active-g { background: #3b82f6; color: #fff; }
+
+    .speed-rpm { flex: 1; }
+    .speed-row { display: flex; align-items: baseline; justify-content: space-between; }
+    .speed-num-wrap { display: flex; align-items: baseline; gap: 5px; }
+    .speed-val { font-size: 36px; font-weight: 900; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; line-height: 1; }
+    .speed-unit { font-size: 11px; color: #94a3b8; font-weight: 800; }
+    .eng-temp { font-size: 10.5px; color: #60a5fa; font-weight: 700; font-family: monospace; }
+
+    .rpm-segments {
+      display: flex; gap: 2px; height: 9px; margin-top: 6px;
+      background: #0a0f18; padding: 2px; border-radius: 5px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .rpm-seg { flex: 1; border-radius: 2px; background: #1e293b; transition: background 0.04s; }
+    .rpm-text { display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8; margin-top: 4px; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+    .status-flags { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+    .flag {
+      font-size: 8.5px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
+      background: rgba(255, 255, 255, 0.05); color: #475569; letter-spacing: 0.4px;
+    }
+    .flag.neutral-on { background: #10b981; color: #052e16; }
+    .flag.clutch-on { background: #f59e0b; color: #451a03; }
+    .flag.stall { background: #ef4444; color: #fff; animation: blink 0.55s infinite; }
+    .flag.light-on { background: #3b82f6; color: #fff; }
+    .flag.wheelie-on { background: #a855f7; color: #fff; }
+    @keyframes blink { 50% { opacity: 0.3; } }
+
+    /* Start Screen & 10-Bike Garage Modal */
+    #start-overlay, #garage-modal {
+      position: fixed; inset: 0; z-index: 100;
+      background: radial-gradient(circle at 50% 25%, rgba(22, 30, 48, 0.96), rgba(6, 8, 13, 0.99));
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      text-align: center; padding: 18px 14px 28px; overflow-y: auto;
+      touch-action: pan-y;
+    }
+    #garage-modal { display: none; z-index: 120; }
+    .tag-164 {
+      background: rgba(255, 59, 47, 0.16); border: 1px solid rgba(255, 59, 47, 0.5);
+      color: #ff6b61; padding: 4px 12px; border-radius: 99px;
+      font-size: 11px; font-weight: 800; letter-spacing: 1.2px; margin: 6px 0 8px;
+    }
+    .overlay-title { font-size: 32px; font-weight: 900; letter-spacing: 1.2px; }
+    .overlay-title span { color: var(--accent); }
+    .overlay-sub { max-width: 640px; color: #cbd5e1; margin: 8px 0 14px; font-size: 13px; line-height: 1.5; }
+
+    .garage-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(145px, 190px));
+      gap: 9px; max-width: 1000px; width: 100%; margin-bottom: 16px;
+    }
+    .bike-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px; padding: 9px 10px; text-align: left;
+      cursor: pointer; transition: 0.14s;
+    }
+    .bike-card:hover { background: rgba(255, 255, 255, 0.11); }
+    .bike-card.selected {
+      background: rgba(255, 59, 47, 0.18);
+      border-color: #ff3b2f;
+      box-shadow: 0 0 18px rgba(255, 59, 47, 0.35);
+    }
+    .bc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .bc-cc { font-size: 10.5px; font-weight: 900; padding: 2px 6px; border-radius: 5px; color: #fff; background: #1e293b; }
+    .bc-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.5); }
+    .bc-name { font-size: 12.5px; font-weight: 800; color: #f8fafc; }
+    .bc-type { font-size: 10px; color: #94a3b8; margin-bottom: 4px; }
+    .bc-stats { font-size: 10px; color: #cbd5e1; line-height: 1.4; font-family: monospace; }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #ff3b2f, #c81e14);
+      border: none; color: #fff; font-size: 15px; font-weight: 800;
+      padding: 13px 34px; border-radius: 50px; cursor: pointer;
+      box-shadow: 0 10px 26px rgba(255, 59, 47, 0.45);
+      transition: transform 0.15s; flex-shrink: 0;
+    }
+    .primary-btn:active { transform: scale(0.96); }
+
+    /* =====================================================================
+       RESPONSIVE MOBILE LAYOUTS (Landscape & Portrait)
+    ===================================================================== */
+    @media (max-width: 960px) {
+      #help-box { display: none !important; }
+      .garage-grid { grid-template-columns: repeat(2, 1fr); }
+      .overlay-title { font-size: 25px; }
+      #minimap { width: 82px; height: 82px; }
+      .top-bar .panel { padding: 7px 10px; }
+      .btn { padding: 4px 7px; font-size: 10px; }
+    }
+
+    /* Mobile Landscape (Short screen height) */
+    @media (max-height: 500px) {
+      .swipe-slider { width: 52px; height: 126px; }
+      .gear-pad { width: 54px; height: 126px; }
+      .gear-step-btn { height: 38px; font-size: 12px; }
+      .steer-pad { width: 130px; height: 56px; }
+      .cluster-card {
+        min-width: 220px; padding: 7px 11px; gap: 9px;
+      }
+      .gear-box { width: 42px; height: 48px; }
+      .gear-val { font-size: 24px; }
+      .speed-val { font-size: 26px; }
+      .gear-ladder, .status-flags { display: none; }
+      #minimap { width: 70px; height: 70px; }
+    }
+
+    /* Mobile Portrait (Narrow screen width) */
+    @media (max-width: 650px) and (min-height: 501px) {
+      .cluster-card {
+        bottom: 205px;
+        min-width: 250px; padding: 8px 12px;
+      }
+      .swipe-slider { width: 54px; height: 145px; }
+      .gear-pad { width: 54px; height: 145px; }
+      .steer-pad { width: 134px; height: 64px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+  <div id="speed-vignette"></div>
+  <div id="alert-banner">TAP [START] OR PRESS [X] TO START ENGINE</div>
+
+  <!-- Start Screen -->
+  <div id="start-overlay">
+    <div class="tag-164">MOBILE + PC SIMULATOR — 10 BIKES (100cc TO 1000cc)</div>
+    <h1 class="overlay-title">APEX <span>MOTO</span> SIM</h1>
+    <p class="overlay-sub">
+      Swipe up on <b>THROTTLE</b>, <b>BRAKE</b> &amp; <b>CLUTCH</b> sliders on mobile (or use PC keyboard). Pick your CC below!
+    </p>
+    <div class="garage-grid" id="start-garage-grid"></div>
+    <button class="primary-btn" id="start-btn">START RIDE</button>
+  </div>
+
+  <!-- In-Game Garage Modal -->
+  <div id="garage-modal">
+    <div class="tag-164">SELECT YOUR MOTORCYCLE (10 DIFFERENT CCs)</div>
+    <h2 class="overlay-title" style="font-size:24px; margin-bottom:12px;">APEX <span>GARAGE</span></h2>
+    <div class="garage-grid" id="modal-garage-grid"></div>
+    <button class="primary-btn" id="close-garage-btn">BACK TO ROAD</button>
+  </div>
+
+  <!-- Top HUD -->
+  <div class="top-bar">
+    <div class="panel">
+      <div class="header-row">
+        <span class="badge-cc" id="hud-cc">164 CC</span>
+        <div class="brand" id="hud-name">APEX 164R FI</div>
+        <span class="bike-type-pill" id="hud-type">STREETFIGHTER</span>
+      </div>
+      <div class="sub-brand" id="lap-info">LAP 1 | 00:00.0 | LEAN 0°</div>
+      <div class="btn-row">
+        <button class="btn amber" id="garage-btn">GARAGE (G)</button>
+        <button class="btn green" id="ign-btn">START (X)</button>
+        <button class="btn blue" id="light-btn">LIGHT (C)</button>
+        <button class="btn" id="cam-btn">CAM (F)</button>
+        <button class="btn" id="tilt-btn">TILT: OFF</button>
+        <button class="btn active" id="traffic-btn">TRAFFIC: ON</button>
+        <button class="btn" id="assist-btn">CLUTCH: MANUAL</button>
+        <button class="btn" id="gfx-btn">GFX: AUTO</button>
+        <button class="btn" id="mute-btn">AUDIO: ON</button>
+      </div>
+    </div>
+
+    <div class="panel" id="minimap-wrap">
+      <canvas id="minimap" width="136" height="136"></canvas>
+      <div class="odo-text" id="ui-odo">0.00 KM</div>
+    </div>
+  </div>
+
+  <!-- Desktop Controls Help Panel (Hidden automatically on Mobile) -->
+  <div class="panel" id="help-box">
+    <div class="help-title">
+      <span>PC KEYBOARD + TOUCH SLIDERS</span>
+      <span style="color:#94a3b8; font-weight:600;">[H] Hide</span>
+    </div>
+    <div class="key-row"><span>Garage / Start / Light</span><span><span class="key-badge">G</span> <span class="key-badge">X</span> <span class="key-badge">C</span></span></div>
+    <div class="key-row"><span>Throttle / Brake</span><span><span class="key-badge">W</span> <span class="key-badge">S</span></span></div>
+    <div class="key-row"><span>Clutch (Hold to Shift!)</span><span class="key-badge">Space</span></div>
+    <div class="key-row"><span>Steer Left / Right</span><span><span class="key-badge">A</span> <span class="key-badge">D</span></span></div>
+    <div class="key-row"><span>Gear Up / Down (to N)</span><span><span class="key-badge">Q</span> <span class="key-badge">E</span></span></div>
+    <div class="key-row"><span>Camera / Horn / Reset</span><span><span class="key-badge">F</span> <span class="key-badge">V</span> <span class="key-badge">R</span></span></div>
+  </div>
+
+  <!-- LEFT TOUCH ZONE: Steer Pad + Clutch Swipe Slider + Gear Shifter -->
+  <div class="touch-zone-left">
+    <div class="left-stack">
+      <div class="quick-pills">
+        <button class="mini-act-btn" id="btn-horn">HORN</button>
+        <button class="mini-act-btn" id="btn-reset">RESET</button>
+      </div>
+      <div class="steer-pad" id="steer-pad">
+        <div class="steer-indicator" id="steer-ind"></div>
+        <span class="steer-arrow">◀</span>
+        <span class="steer-label">STEER</span>
+        <span class="steer-arrow">▶</span>
+      </div>
+    </div>
+
+    <div class="swipe-col">
+      <button class="clutch-lock-btn" id="btn-clutch-lock">LOCK</button>
+      <div class="swipe-slider" id="slider-clutch">
+        <div class="swipe-fill fill-clutch" id="fill-clutch"></div>
+        <div class="swipe-pct" id="pct-clutch">0%</div>
+        <div class="swipe-hint">SWIPE<br>UP</div>
+        <div class="swipe-knob" id="knob-clutch"></div>
+      </div>
+      <div class="slider-lbl">CLUTCH</div>
+    </div>
+
+    <div class="swipe-col">
+      <div class="gear-pad" id="gear-pad">
+        <button class="gear-step-btn" id="btn-gear-up">▲<span>GEAR+</span></button>
+        <div class="gear-pad-center" id="pad-gear-val">N</div>
+        <button class="gear-step-btn" id="btn-gear-dn">▼<span>GEAR-</span></button>
+      </div>
+      <div class="slider-lbl">SHIFT</div>
+    </div>
+  </div>
+
+  <!-- CENTER DIGITAL CLUSTER -->
+  <div class="panel cluster-card">
+    <div class="gear-col">
+      <div class="gear-box">
+        <div class="gear-label">GEAR</div>
+        <div class="gear-val" id="ui-gear">N</div>
+      </div>
+      <div class="gear-ladder" id="ui-gear-ladder"></div>
+    </div>
+    <div class="speed-rpm">
+      <div class="speed-row">
+        <div class="speed-num-wrap">
+          <div class="speed-val" id="ui-speed">0</div>
+          <div class="speed-unit">KM/H</div>
+        </div>
+        <div class="eng-temp" id="ui-temp">62°C</div>
+      </div>
+      <div class="rpm-segments" id="ui-rpm-segs"></div>
+      <div class="rpm-text">
+        <span id="ui-rpm">0 RPM</span>
+        <span id="ui-surface">ASPHALT</span>
+      </div>
+      <div class="status-flags">
+        <span class="flag neutral-on" id="flag-n">NEUTRAL</span>
+        <span class="flag" id="flag-clutch">CLUTCH</span>
+        <span class="flag light-on" id="flag-light">LIGHT</span>
+        <span class="flag stall" id="flag-stall">OFF</span>
+        <span class="flag" id="flag-wheelie">WHEELIE</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT TOUCH ZONE: Brake Swipe Slider + Throttle Swipe Slider -->
+  <div class="touch-zone-right">
+    <div class="swipe-col">
+      <div class="swipe-slider" id="slider-brake">
+        <div class="swipe-fill fill-brake" id="fill-brake"></div>
+        <div class="swipe-pct" id="pct-brake">0%</div>
+        <div class="swipe-hint">SWIPE<br>UP</div>
+        <div class="swipe-knob" id="knob-brake"></div>
+      </div>
+      <div class="slider-lbl">BRAKE</div>
+    </div>
+
+    <div class="swipe-col">
+      <div class="swipe-slider" id="slider-throt">
+        <div class="swipe-fill fill-throt" id="fill-throt"></div>
+        <div class="swipe-pct" id="pct-throt">0%</div>
+        <div class="swipe-hint">SWIPE<br>UP</div>
+        <div class="swipe-knob" id="knob-throt"></div>
+      </div>
+      <div class="slider-lbl">SPEED</div>
+    </div>
+  </div>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+  (() => {
+    "use strict";
+
+    // Detect Mobile Device for Auto-Optimization
+    const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+                           ('ontouchstart' in window && window.innerWidth <= 1024);
+
+    // =========================================================================
+    // 1. 10 DIFFERENT BIKES & CCs DATABASE (100cc to 1000cc)
+    // =========================================================================
+    const BIKES = [
+      {
+        id: '100cc', cc: 100, name: 'METRO 100', type: 'COMMUTER', style: 'commuter',
+        color: 0x2563eb, accent: 0x94a3b8, hp: '8.2 HP', mass: 175,
+        wheelR: 0.285, fTire: 0.055, rTire: 0.062, rake: 0.39, seatH: 0.77, camY: 1.30,
+        idleRPM: 1250, redlineRPM: 8500, peakTorque: 10.5, revRate: 15500,
+        gearTops: [26, 44, 64, 86],
+        aero: 0.195, brakePow: 1750, offroadGrip: 0.65,
+        cylType: 'single', soundMult: [0.80, 1.0, 1.9], pitchScale: 0.85
+      },
+      {
+        id: '125cc', cc: 125, name: 'SWIFT 125', type: 'SPORT COMMUTER', style: 'commuter_sport',
+        color: 0x16a34a, accent: 0x181b20, hp: '12 HP', mass: 188,
+        wheelR: 0.290, fTire: 0.060, rTire: 0.072, rake: 0.39, seatH: 0.78, camY: 1.31,
+        idleRPM: 1300, redlineRPM: 9500, peakTorque: 14.2, revRate: 18000,
+        gearTops: [32, 50, 68, 85, 102],
+        aero: 0.190, brakePow: 1950, offroadGrip: 0.62,
+        cylType: 'single', soundMult: [0.82, 1.0, 2.0], pitchScale: 0.92
+      },
+      {
+        id: '164cc', cc: 164, name: 'APEX 164R FI', type: 'STREETFIGHTER', style: 'naked',
+        color: 0xdc2626, accent: 0x181b20, hp: '17.5 HP', mass: 205,
+        wheelR: 0.295, fTire: 0.068, rTire: 0.088, rake: 0.40, seatH: 0.79, camY: 1.32,
+        idleRPM: 1350, redlineRPM: 10000, peakTorque: 20.5, revRate: 21500,
+        gearTops: [39, 55, 69, 89, 110],
+        aero: 0.180, brakePow: 2250, offroadGrip: 0.58,
+        cylType: 'single', soundMult: [0.85, 1.0, 2.0], pitchScale: 1.0
+      },
+      {
+        id: '250cc', cc: 250, name: 'TERRA 250X', type: 'DIRT / ENDURO', style: 'dirt',
+        color: 0xea580c, accent: 0xf8fafc, hp: '28 HP', mass: 185,
+        wheelR: 0.325, fTire: 0.062, rTire: 0.085, rake: 0.43, seatH: 0.90, camY: 1.44,
+        idleRPM: 1450, redlineRPM: 10500, peakTorque: 28.0, revRate: 24000,
+        gearTops: [35, 54, 74, 94, 114, 132],
+        aero: 0.210, brakePow: 2100, offroadGrip: 0.95,
+        cylType: 'single', soundMult: [0.75, 1.0, 2.0], pitchScale: 0.90
+      },
+      {
+        id: '300cc', cc: 300, name: 'STRIKER 300R', type: 'TWIN SPORT', style: 'sport',
+        color: 0x0284c7, accent: 0xf1f5f9, hp: '39 HP', mass: 222,
+        wheelR: 0.300, fTire: 0.072, rTire: 0.095, rake: 0.37, seatH: 0.78, camY: 1.28,
+        idleRPM: 1400, redlineRPM: 12500, peakTorque: 33.5, revRate: 26000,
+        gearTops: [48, 74, 100, 126, 150, 172],
+        aero: 0.148, brakePow: 2550, offroadGrip: 0.50,
+        cylType: 'twin', soundMult: [1.0, 1.5, 3.0], pitchScale: 1.05
+      },
+      {
+        id: '400cc', cc: 400, name: 'VINTAGE 400', type: 'CAFE RACER', style: 'cafe',
+        color: 0x15803d, accent: 0xca8a04, hp: '43 HP', mass: 228,
+        wheelR: 0.305, fTire: 0.074, rTire: 0.094, rake: 0.40, seatH: 0.77, camY: 1.26,
+        idleRPM: 1200, redlineRPM: 9000, peakTorque: 42.0, revRate: 22000,
+        gearTops: [52, 80, 108, 136, 162],
+        aero: 0.165, brakePow: 2500, offroadGrip: 0.54,
+        cylType: 'single', soundMult: [0.68, 1.0, 1.5], pitchScale: 0.78
+      },
+      {
+        id: '500cc', cc: 500, name: 'NOMAD 500', type: 'ADVENTURE', style: 'adv',
+        color: 0x78716c, accent: 0xf59e0b, hp: '48 HP', mass: 255,
+        wheelR: 0.320, fTire: 0.075, rTire: 0.098, rake: 0.42, seatH: 0.86, camY: 1.42,
+        idleRPM: 1250, redlineRPM: 9500, peakTorque: 50.0, revRate: 22000,
+        gearTops: [54, 84, 114, 142, 166, 185],
+        aero: 0.180, brakePow: 2650, offroadGrip: 0.88,
+        cylType: 'twin', soundMult: [0.9, 1.5, 2.5], pitchScale: 0.90
+      },
+      {
+        id: '650cc', cc: 650, name: 'IRON 650', type: 'V-TWIN CRUISER', style: 'cruiser',
+        color: 0x1e293b, accent: 0xd1d5db, hp: '62 HP', mass: 290,
+        wheelR: 0.295, fTire: 0.082, rTire: 0.118, rake: 0.56, seatH: 0.69, camY: 1.22,
+        idleRPM: 950, redlineRPM: 7800, peakTorque: 76.0, revRate: 18500,
+        gearTops: [58, 92, 124, 155, 184],
+        aero: 0.190, brakePow: 2700, offroadGrip: 0.48,
+        cylType: 'vtwin', soundMult: [0.60, 0.90, 1.8], pitchScale: 0.65
+      },
+      {
+        id: '750cc', cc: 750, name: 'VIPER 750', type: 'HYPER-NAKED', style: 'hyper',
+        color: 0x334155, accent: 0xa3e635, hp: '115 HP', mass: 242,
+        wheelR: 0.305, fTire: 0.078, rTire: 0.108, rake: 0.37, seatH: 0.81, camY: 1.33,
+        idleRPM: 1300, redlineRPM: 11800, peakTorque: 88.0, revRate: 28000,
+        gearTops: [82, 118, 154, 188, 218, 245],
+        aero: 0.150, brakePow: 3150, offroadGrip: 0.46,
+        cylType: 'triple', soundMult: [1.0, 1.5, 3.0], pitchScale: 1.15
+      },
+      {
+        id: '1000cc', cc: 1000, name: 'APEX 1000RR', type: 'SUPERBIKE', style: 'superbike',
+        color: 0xf8fafc, accent: 0xe11d48, hp: '205 HP', mass: 245,
+        wheelR: 0.310, fTire: 0.080, rTire: 0.115, rake: 0.35, seatH: 0.82, camY: 1.25,
+        idleRPM: 1450, redlineRPM: 14000, peakTorque: 128.0, revRate: 34000,
+        gearTops: [112, 156, 198, 238, 274, 299],
+        aero: 0.125, brakePow: 3500, offroadGrip: 0.42,
+        cylType: 'inline4', soundMult: [1.0, 2.0, 4.0], pitchScale: 1.30
+      }
+    ];
+
+    let currentBikeIdx = 2;
+    let currentBike = BIKES[currentBikeIdx];
+
+    function getBikeTotalRatios(bike) {
+      const wheelCirc = 2 * Math.PI * bike.wheelR;
+      const limRPM = bike.redlineRPM + 100;
+      const ratios = [0];
+      for (const topKmh of bike.gearTops) {
+        ratios.push((limRPM * wheelCirc * 0.06) / topKmh);
+      }
+      return ratios;
+    }
+
+    const rpmSegContainer = document.getElementById('ui-rpm-segs');
+    const rpmSegEls = [];
+    for (let i = 0; i < 24; i++) {
+      const d = document.createElement('div');
+      d.className = 'rpm-seg';
+      rpmSegContainer.appendChild(d);
+      rpmSegEls.push(d);
+    }
+
+    // =========================================================================
+    // 2. PROCEDURAL TEXTURES
+    // =========================================================================
+    function createAsphaltTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#242830';
+      ctx.fillRect(0, 0, 512, 512);
+      const img = ctx.getImageData(0, 0, 512, 512);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const n = (Math.random() - 0.5) * 34;
+        img.data[i] = Math.max(0, Math.min(255, img.data[i] + n));
+        img.data[i + 1] = Math.max(0, Math.min(255, img.data[i + 1] + n));
+        img.data[i + 2] = Math.max(0, Math.min(255, img.data[i + 2] + n));
+      }
+      ctx.putImageData(img, 0, 0);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(14, 0, 8, 512);
+      ctx.fillRect(490, 0, 8, 512);
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(251, 20, 10, 195);
+      ctx.fillRect(251, 276, 10, 195);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = isMobileDevice ? 2 : 8;
+      return tex;
+    }
+
+    function createKerbTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(0, 0, 64, 128);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 128, 64, 128);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createGrassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#264521';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 4000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? '#355c2d' : '#1d3719';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createHighwaySignTexture(text1, text2) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 192;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#065f46';
+      ctx.fillRect(0, 0, 512, 192);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(10, 10, 492, 172);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 50px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(text1, 256, 86);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 32px sans-serif';
+      ctx.fillText(text2, 256, 145);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // =========================================================================
+    // 3. MULTI-ENGINE WEB AUDIO SYNTH
+    // =========================================================================
+    class MotoAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.started = false;
+      }
+
+      init() {
+        if (this.started) {
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+          return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.58;
+        this.master.connect(this.ctx.destination);
+
+        this.osc1 = this.ctx.createOscillator();
+        this.osc1.type = 'sawtooth';
+        this.osc2 = this.ctx.createOscillator();
+        this.osc2.type = 'triangle';
+        this.oscSub = this.ctx.createOscillator();
+        this.oscSub.type = 'sine';
+
+        const shaper = this.ctx.createWaveShaper();
+        const curve = new Float32Array(256);
+        for (let i = 0; i < 256; i++) {
+          const x = (i * 2) / 256 - 1;
+          curve[i] = ((3 + 15) * x * 20 * (Math.PI / 180)) / (Math.PI + 15 * Math.abs(x));
+        }
+        shaper.curve = curve;
+
+        this.engFilter = this.ctx.createBiquadFilter();
+        this.engFilter.type = 'lowpass';
+        this.engFilter.frequency.value = 260;
+        this.engFilter.Q.value = 3.2;
+
+        this.engGain = this.ctx.createGain();
+        this.engGain.gain.value = 0.0;
+
+        const subGain = this.ctx.createGain();
+        subGain.gain.value = 0.85;
+
+        this.osc1.connect(shaper);
+        this.osc2.connect(shaper);
+        this.oscSub.connect(subGain);
+        subGain.connect(this.engFilter);
+        shaper.connect(this.engFilter);
+        this.engFilter.connect(this.engGain);
+        this.engGain.connect(this.master);
+
+        this.osc1.start();
+        this.osc2.start();
+        this.oscSub.start();
+
+        const bufSize = this.ctx.sampleRate * 2;
+        const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+        this.windSrc = this.ctx.createBufferSource();
+        this.windSrc.buffer = noiseBuf;
+        this.windSrc.loop = true;
+
+        this.windFilter = this.ctx.createBiquadFilter();
+        this.windFilter.type = 'bandpass';
+        this.windFilter.frequency.value = 280;
+        this.windFilter.Q.value = 0.7;
+
+        this.windGain = this.ctx.createGain();
+        this.windGain.gain.value = 0.0;
+
+        this.windSrc.connect(this.windFilter);
+        this.windFilter.connect(this.windGain);
+        this.windGain.connect(this.master);
+        this.windSrc.start();
+
+        this.hornOsc1 = this.ctx.createOscillator();
+        this.hornOsc2 = this.ctx.createOscillator();
+        this.hornOsc1.type = 'sawtooth';
+        this.hornOsc2.type = 'sawtooth';
+        this.hornOsc1.frequency.value = 415;
+        this.hornOsc2.frequency.value = 520;
+        const hornFilter = this.ctx.createBiquadFilter();
+        hornFilter.type = 'lowpass';
+        hornFilter.frequency.value = 1800;
+        this.hornGain = this.ctx.createGain();
+        this.hornGain.gain.value = 0;
+        this.hornOsc1.connect(hornFilter);
+        this.hornOsc2.connect(hornFilter);
+        hornFilter.connect(this.hornGain);
+        this.hornGain.connect(this.master);
+        this.hornOsc1.start();
+        this.hornOsc2.start();
+
+        this.noiseBuf = noiseBuf;
+        this.started = true;
+      }
+
+      setMuted(m) {
+        this.muted = m;
+        if (this.master) this.master.gain.value = m ? 0 : 0.58;
+      }
+
+      setHorn(on) {
+        if (!this.started) return;
+        this.hornGain.gain.setTargetAtTime(on ? 0.22 : 0.0, this.ctx.currentTime, 0.015);
+      }
+
+      playStarterWhir() {
+        if (!this.started || this.muted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, t);
+        osc.frequency.linearRampToValueAtTime(215, t + 0.14);
+        osc.frequency.linearRampToValueAtTime(165, t + 0.28);
+        osc.frequency.linearRampToValueAtTime(270, t + 0.40);
+        g.gain.setValueAtTime(0.16, t);
+        g.gain.exponentialRampToValueAtTime(0.01, t + 0.42);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t); osc.stop(t + 0.43);
+      }
+
+      playGearReject() {
+        if (!this.started || this.muted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(260, t);
+        osc.frequency.exponentialRampToValueAtTime(95, t + 0.09);
+        g.gain.setValueAtTime(0.22, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t); osc.stop(t + 0.11);
+      }
+
+      update(rpm, throttle, speedMs, engineRunning, cranking, brakingHard, bike) {
+        if (!this.started) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        const t = this.ctx.currentTime;
+        const activeRPM = cranking ? 450 : (engineRunning ? rpm : 0);
+
+        if (activeRPM > 50) {
+          const revHz = activeRPM / 60;
+          const m = bike.soundMult;
+          this.oscSub.frequency.setTargetAtTime(Math.max(16, revHz * m[0]), t, 0.025);
+          this.osc1.frequency.setTargetAtTime(Math.max(20, revHz * m[1]), t, 0.025);
+          this.osc2.frequency.setTargetAtTime(Math.max(28, revHz * m[2]), t, 0.025);
+
+          const rpmRatio = activeRPM / bike.redlineRPM;
+          const cutoff = (180 + rpmRatio * 2200 * bike.pitchScale + throttle * 900);
+          this.engFilter.frequency.setTargetAtTime(cutoff, t, 0.04);
+
+          const vol = cranking ? 0.16 : (0.16 + rpmRatio * 0.24 + throttle * 0.16);
+          this.engGain.gain.setTargetAtTime(vol, t, 0.03);
+        } else {
+          this.engGain.gain.setTargetAtTime(0.0, t, 0.05);
+        }
+
+        const speedKmh = Math.abs(speedMs) * 3.6;
+        const windLvl = Math.min(0.35, Math.pow(speedKmh / 160, 1.45) * 0.30 + (brakingHard && speedKmh > 20 ? 0.10 : 0));
+        this.windGain.gain.setTargetAtTime(windLvl, t, 0.06);
+        this.windFilter.frequency.setTargetAtTime(240 + speedKmh * 6.5, t, 0.06);
+      }
+
+      playShiftClunk() {
+        if (!this.started || this.muted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(165, t);
+        osc.frequency.exponentialRampToValueAtTime(52, t + 0.085);
+        g.gain.setValueAtTime(0.36, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t); osc.stop(t + 0.1);
+      }
+
+      playExhaustPop() {
+        if (!this.started || this.muted) return;
+        const t = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = 290;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.28, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+        src.connect(f); f.connect(g); g.connect(this.master);
+        src.start(t); src.stop(t + 0.085);
+      }
+
+      playBump() {
+        if (!this.started || this.muted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(110, t);
+        osc.frequency.exponentialRampToValueAtTime(35, t + 0.18);
+        g.gain.setValueAtTime(0.55, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t); osc.stop(t + 0.21);
+      }
+    }
+
+    const audio = new MotoAudio();
+
+    // =========================================================================
+    // 4. THREE.JS SCENE, SKY DOME & LIGHTING (Mobile Optimized!)
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x9ab8d4, 0.0019);
+
+    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.07, 1300);
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isMobileDevice,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    let gfxMode = isMobileDevice ? 'ECO' : 'HIGH';
+    function applyGfxMode() {
+      const isEco = gfxMode === 'ECO';
+      renderer.setPixelRatio(isEco ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = !isEco;
+      sunLight.castShadow = !isEco;
+      document.getElementById('gfx-btn').textContent = `GFX: ${gfxMode}`;
+    }
+
+    renderer.shadowMap.enabled = !isMobileDevice;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const skyGeo = new THREE.SphereGeometry(950, 24, 14);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        topColor: { value: new THREE.Color(0x1e5799) },
+        midColor: { value: new THREE.Color(0x7db2dc) },
+        bottomColor: { value: new THREE.Color(0xf6d5a8) }
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 midColor;
+        uniform vec3 bottomColor;
+        varying vec3 vWorldPos;
+        void main() {
+          float h = normalize(vWorldPos).y;
+          vec3 col = mix(bottomColor, midColor, smoothstep(-0.02, 0.22, h));
+          col = mix(col, topColor, smoothstep(0.22, 0.78, h));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x36472f, 0.92);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff0d4, 1.35);
+    sunLight.position.set(160, 220, 110);
+    const shadowSize = isMobileDevice ? 1024 : 2048;
+    sunLight.shadow.mapSize.width = shadowSize;
+    sunLight.shadow.mapSize.height = shadowSize;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 500;
+    const sBound = 100;
+    sunLight.shadow.camera.left = -sBound;
+    sunLight.shadow.camera.right = sBound;
+    sunLight.shadow.camera.top = sBound;
+    sunLight.shadow.camera.bottom = -sBound;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+    applyGfxMode();
+
+    // =========================================================================
+    // 5. HIGHWAY CIRCUIT
+    // =========================================================================
+    const ctrlPts = [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0, -450),
+      new THREE.Vector3(120, 4, -680),
+      new THREE.Vector3(360, 11, -720),
+      new THREE.Vector3(560, 8, -550),
+      new THREE.Vector3(510, 2, -290),
+      new THREE.Vector3(650, 5, -70),
+      new THREE.Vector3(580, 12, 220),
+      new THREE.Vector3(340, 7, 320),
+      new THREE.Vector3(180, 2, 190),
+      new THREE.Vector3(75, 0, 260),
+      new THREE.Vector3(-55, 0, 175)
+    ];
+
+    const trackCurve = new THREE.CatmullRomCurve3(ctrlPts, true, 'catmullrom', 0.5);
+    const TRACK_SAMPLES = isMobileDevice ? 750 : 1000;
+    const trackPoints = [];
+    const trackTangents = [];
+    const trackRights = [];
+    const worldUp = new THREE.Vector3(0, 1, 0);
+
+    for (let i = 0; i < TRACK_SAMPLES; i++) {
+      const u = i / TRACK_SAMPLES;
+      const p = trackCurve.getPointAt(u);
+      const t = trackCurve.getTangentAt(u).normalize();
+      const r = new THREE.Vector3().crossVectors(t, worldUp).normalize();
+      trackPoints.push(p);
+      trackTangents.push(t);
+      trackRights.push(r);
+    }
+
+    function buildRibbonMesh(halfInner, halfOuter, yOffset, mat, uvScaleLen, uvScaleWidth) {
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      let distAcc = 0;
+
+      for (let i = 0; i <= TRACK_SAMPLES; i++) {
+        const idx = i % TRACK_SAMPLES;
+        const prevIdx = (i - 1 + TRACK_SAMPLES) % TRACK_SAMPLES;
+        if (i > 0) distAcc += trackPoints[idx].distanceTo(trackPoints[prevIdx]);
+
+        const p = trackPoints[idx];
+        const r = trackRights[idx];
+
+        const pL = p.clone().addScaledVector(r, halfInner);
+        const pR = p.clone().addScaledVector(r, halfOuter);
+        pL.y += yOffset;
+        pR.y += yOffset;
+
+        positions.push(pL.x, pL.y, pL.z, pR.x, pR.y, pR.z);
+        uvs.push(0, distAcc * uvScaleLen, uvScaleWidth, distAcc * uvScaleLen);
+
+        if (i < TRACK_SAMPLES) {
+          const base = i * 2;
+          indices.push(base, base + 1, base + 2);
+          indices.push(base + 1, base + 3, base + 2);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function buildGuardrailBeam(offsetX) {
+      const positions = [];
+      const indices = [];
+      for (let i = 0; i <= TRACK_SAMPLES; i++) {
+        const idx = i % TRACK_SAMPLES;
+        const p = trackPoints[idx].clone().addScaledVector(trackRights[idx], offsetX);
+        positions.push(p.x, p.y + 0.42, p.z, p.x, p.y + 0.76, p.z);
+        if (i < TRACK_SAMPLES) {
+          const b = i * 2;
+          indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+          indices.push(b + 2, b + 1, b, b + 2, b + 3, b + 1);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xb0bac8, metalness: 0.72, roughness: 0.32 }));
+    }
+
+    const ROAD_HALF_WIDTH = 4.8;
+    const roadMat = new THREE.MeshStandardMaterial({ map: createAsphaltTexture(), roughness: 0.74, metalness: 0.06 });
+    const kerbMat = new THREE.MeshStandardMaterial({ map: createKerbTexture(), roughness: 0.65 });
+    const grassMat = new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.95 });
+
+    scene.add(buildRibbonMesh(-ROAD_HALF_WIDTH, ROAD_HALF_WIDTH, 0.03, roadMat, 0.175, 1));
+    scene.add(buildRibbonMesh(-ROAD_HALF_WIDTH - 0.6, -ROAD_HALF_WIDTH, 0.05, kerbMat, 0.38, 1));
+    scene.add(buildRibbonMesh(ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + 0.6, 0.05, kerbMat, 0.38, 1));
+    scene.add(buildRibbonMesh(-80, -ROAD_HALF_WIDTH - 0.6, -0.02, grassMat, 0.12, 8));
+    scene.add(buildRibbonMesh(ROAD_HALF_WIDTH + 0.6, 80, -0.02, grassMat, 0.12, 8));
+    scene.add(buildGuardrailBeam(-6.6));
+    scene.add(buildGuardrailBeam(6.6));
+
+    const groundBase = new THREE.Mesh(
+      new THREE.PlaneGeometry(3400, 3400),
+      new THREE.MeshStandardMaterial({ color: 0x223d1e, roughness: 1 })
+    );
+    groundBase.rotation.x = -Math.PI / 2;
+    groundBase.position.y = -4;
+    scene.add(groundBase);
+
+    function addHighwaySign(sampleIdx, text1, text2) {
+      const p = trackPoints[sampleIdx];
+      const t = trackTangents[sampleIdx];
+      const g = new THREE.Group();
+      g.position.copy(p);
+      g.rotation.y = Math.atan2(-t.x, -t.z);
+
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.35 });
+      const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 6.2, 8), postMat);
+      pL.position.set(-6.0, 3.1, 0);
+      const pR = pL.clone(); pR.position.x = 6.0;
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.32, 0.32), postMat);
+      beam.position.set(0, 6.0, 0);
+
+      const signBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(7.2, 2.2, 0.22),
+        [
+          postMat, postMat, postMat, postMat,
+          new THREE.MeshBasicMaterial({ map: createHighwaySignTexture(text1, text2) }),
+          postMat
+        ]
+      );
+      signBoard.position.set(0, 5.4, 0.18);
+      g.add(pL, pR, beam, signBoard);
+      scene.add(g);
+    }
+
+    addHighwaySign(0, 'APEX HIGHWAY', 'START / FINISH');
+    addHighwaySign(Math.floor(TRACK_SAMPLES * 0.32), 'TOP SPEED ZONE', 'OPEN THROTTLE STRAIGHT');
+    addHighwaySign(Math.floor(TRACK_SAMPLES * 0.67), 'MOUNTAIN CURVES', 'HOLD CLUTCH TO DOWNSHIFT');
+
+    const postGeo = new THREE.BoxGeometry(0.12, 0.84, 0.12);
+    const reflGeo = new THREE.BoxGeometry(0.14, 0.18, 0.14);
+    const railPostMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 });
+    const reflMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4d331f, roughness: 0.9 });
+    const leavesMat = new THREE.MeshStandardMaterial({ color: 0x255924, roughness: 0.85 });
+    const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 });
+    const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+    const propStep = isMobileDevice ? 3 : 2;
+    const treeStep = isMobileDevice ? 8 : 5;
+
+    for (let i = 0; i < TRACK_SAMPLES; i += propStep) {
+      const p = trackPoints[i];
+      const r = trackRights[i];
+
+      for (const side of [-1, 1]) {
+        const gp = p.clone().addScaledVector(r, side * 6.7);
+        const post = new THREE.Mesh(postGeo, railPostMat);
+        post.position.set(gp.x, gp.y + 0.42, gp.z);
+        scene.add(post);
+
+        if (i % (propStep * 3) === 0) {
+          const ref = new THREE.Mesh(reflGeo, reflMat);
+          ref.position.set(gp.x, gp.y + 0.92, gp.z);
+          scene.add(ref);
+        }
+      }
+
+      if (i % 12 === 0) {
+        const lp = p.clone().addScaledVector(r, -7.5);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 6.4, 6), lampPoleMat);
+        pole.position.set(lp.x, lp.y + 3.2, lp.z);
+        const armDir = r.clone().multiplyScalar(1.1);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 0.1), lampPoleMat);
+        arm.position.set(lp.x + armDir.x, lp.y + 6.3, lp.z + armDir.z);
+        arm.rotation.y = Math.atan2(-r.x, -r.z) + Math.PI / 2;
+        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.28), lampGlowMat);
+        bulb.position.set(lp.x + armDir.x * 1.75, lp.y + 6.23, lp.z + armDir.z * 1.75);
+        scene.add(pole, arm, bulb);
+      }
+    }
+
+    for (let i = 0; i < TRACK_SAMPLES; i += treeStep) {
+      const p = trackPoints[i];
+      const r = trackRights[i];
+      const side = (i % 2 === 0) ? 1 : -1;
+      const dist = 9.5 + Math.random() * 17;
+      const tp = p.clone().addScaledVector(r, side * dist);
+      const sc = 0.75 + Math.random() * 0.9;
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * sc, 0.34 * sc, 2.8 * sc, 6), trunkMat);
+      trunk.position.y = 1.4 * sc; trunk.castShadow = !isMobileDevice;
+      const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.1 * sc, 4.6 * sc, 6), leavesMat);
+      c1.position.y = 4.2 * sc; c1.castShadow = !isMobileDevice;
+      const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.5 * sc, 3.3 * sc, 6), leavesMat);
+      c2.position.y = 6.2 * sc;
+      tree.add(trunk, c1, c2);
+      tree.position.set(tp.x, tp.y - 0.2, tp.z);
+      scene.add(tree);
+    }
+
+    const mtnMat = new THREE.MeshStandardMaterial({ color: 0x43566a, roughness: 0.95, flatShading: true });
+    for (let i = 0; i < 22; i++) {
+      const ang = (i / 22) * Math.PI * 2;
+      const rad = 820 + Math.random() * 200;
+      const h = 110 + Math.random() * 150;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(130 + Math.random() * 90, h, 5), mtnMat);
+      m.position.set(300 + Math.cos(ang) * rad, h * 0.4 - 14, -220 + Math.sin(ang) * rad);
+      scene.add(m);
+    }
+
+    // =========================================================================
+    // 6. HIGH-SPEED WIND STREAK PARTICLES
+    // =========================================================================
+    const STREAK_COUNT = isMobileDevice ? 36 : 64;
+    const streakGroup = new THREE.Group();
+    scene.add(streakGroup);
+    const streakGeo = new THREE.BoxGeometry(0.015, 0.015, 2.2);
+    const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0 });
+    const streaks = [];
+    for (let i = 0; i < STREAK_COUNT; i++) {
+      const m = new THREE.Mesh(streakGeo, streakMat);
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 1.3 + Math.random() * 3.6;
+      m.userData = { x: Math.cos(ang) * rad, y: 0.55 + Math.random() * 2.1, z: -Math.random() * 24 };
+      m.position.set(m.userData.x, m.userData.y, m.userData.z);
+      streakGroup.add(m);
+      streaks.push(m);
+    }
+
+    function updateWindStreaks(dt, speedMs) {
+      const speedKmh = speedMs * 3.6;
+      const alpha = Math.min(0.45, Math.max(0, (speedKmh - 36) / 85) * 0.45);
+      streakMat.opacity = alpha;
+      streakGroup.visible = alpha > 0.01;
+      if (!streakGroup.visible) return;
+      streakGroup.position.copy(sim.pos);
+      streakGroup.rotation.y = sim.heading;
+      for (const m of streaks) {
+        m.userData.z += speedMs * 1.45 * dt;
+        if (m.userData.z > 3.5) m.userData.z = -20 - Math.random() * 8;
+        m.position.z = m.userData.z;
+      }
+    }
+
+    // =========================================================================
+    // 7. DYNAMIC PROCEDURAL 3D MOTORCYCLE BUILDER
+    // =========================================================================
+    const bikeRoot = new THREE.Group();
+    const leanPivot = new THREE.Group();
+    const pitchPivot = new THREE.Group();
+    bikeRoot.add(leanPivot);
+    leanPivot.add(pitchPivot);
+    scene.add(bikeRoot);
+
+    const dashCanvas = document.createElement('canvas');
+    dashCanvas.width = 512; dashCanvas.height = 256;
+    const dashCtx = dashCanvas.getContext('2d');
+    const dashTex = new THREE.CanvasTexture(dashCanvas);
+
+    function updateDashTexture(rpm, speedKmh, gear, clutchPulled, engineRunning, headLightOn, bike) {
+      const c = dashCtx;
+      c.fillStyle = '#07111e';
+      c.fillRect(0, 0, 512, 256);
+      c.strokeStyle = '#1e3a5f';
+      c.lineWidth = 6;
+      c.strokeRect(4, 4, 504, 248);
+
+      const rpmFrac = Math.min(1, rpm / (bike.redlineRPM + 200));
+      const bars = 24;
+      for (let i = 0; i < bars; i++) {
+        const bx = 22 + i * 19.5;
+        const active = (i / bars) < rpmFrac;
+        c.fillStyle = active ? (i > 19 ? '#ef4444' : (i > 14 ? '#f59e0b' : '#38bdf8')) : '#132238';
+        c.fillRect(bx, 20, 14, 38);
+      }
+
+      c.fillStyle = '#f8fafc';
+      c.font = 'bold 94px monospace';
+      c.textAlign = 'left';
+      c.fillText(Math.round(speedKmh).toString().padStart(3, '0'), 26, 174);
+      c.fillStyle = '#7dd3fc';
+      c.font = 'bold 21px sans-serif';
+      c.fillText(`KM/H  ${bike.cc}cc`, 30, 214);
+
+      c.fillStyle = '#0d1d33';
+      c.fillRect(350, 82, 134, 144);
+      c.strokeStyle = gear === 0 ? '#22c55e' : '#3b82f6';
+      c.lineWidth = 4;
+      c.strokeRect(350, 82, 134, 144);
+
+      c.fillStyle = gear === 0 ? '#22c55e' : '#ffffff';
+      c.font = 'bold 104px sans-serif';
+      c.textAlign = 'center';
+      c.fillText(gear === 0 ? 'N' : String(gear), 417, 188);
+
+      c.textAlign = 'left';
+      c.font = 'bold 19px sans-serif';
+      if (!engineRunning) {
+        c.fillStyle = '#ef4444'; c.fillText('START BIKE', 202, 180);
+      } else if (clutchPulled > 0.25) {
+        c.fillStyle = '#f59e0b'; c.fillText('CLUTCH', 225, 180);
+      }
+      if (headLightOn) {
+        c.fillStyle = '#60a5fa'; c.fillText('HIGH BEAM', 210, 140);
+      }
+      dashTex.needsUpdate = true;
+    }
+
+    const matteBlkMat = new THREE.MeshStandardMaterial({ color: 0x181b20, metalness: 0.25, roughness: 0.68 });
+    const engineSilverMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.80, roughness: 0.28 });
+    const caliperRedMat = new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.4, roughness: 0.35 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x121417, roughness: 0.88 });
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.36, roughness: 0.1 });
+
+    let bikeModelRefs = null;
+
+    function disposeAndClearGroup(grp) {
+      while (grp.children.length > 0) {
+        const child = grp.children[0];
+        if (child.children && child.children.length > 0) disposeAndClearGroup(child);
+        if (child.geometry) child.geometry.dispose();
+        grp.remove(child);
+      }
+    }
+
+    function buildDynamicBike(bike) {
+      disposeAndClearGroup(pitchPivot);
+
+      const paintMat = new THREE.MeshStandardMaterial({ color: bike.color, metalness: 0.58, roughness: 0.24 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: bike.accent, metalness: 0.45, roughness: 0.42 });
+      const forkMat = new THREE.MeshStandardMaterial({
+        color: (bike.style === 'cruiser' || bike.style === 'commuter' || bike.style === 'cafe') ? 0xd1d5db : 0xd4a02c,
+        metalness: 0.82, roughness: 0.22
+      });
+
+      function makeWheel(isRear) {
+        const wGrp = new THREE.Group();
+        const tTube = isRear ? bike.rTire : bike.fTire;
+        const rRad = bike.wheelR - tTube + 0.01;
+        const tire = new THREE.Mesh(new THREE.TorusGeometry(rRad, tTube, 12, 28), tireMat);
+        tire.rotation.y = Math.PI / 2;
+        tire.castShadow = !isMobileDevice;
+
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(rRad * 0.72, rRad * 0.72, isRear ? 0.12 : 0.085, 16), matteBlkMat);
+        rim.rotation.z = Math.PI / 2;
+
+        const rotor = new THREE.Mesh(new THREE.CylinderGeometry(rRad * 0.56, rRad * 0.56, 0.012, 18), engineSilverMat);
+        rotor.rotation.z = Math.PI / 2;
+        rotor.position.x = isRear ? 0.075 : -0.065;
+
+        const spokeCount = bike.style === 'dirt' || bike.style === 'cafe' ? 8 : 6;
+        for (let i = 0; i < spokeCount; i++) {
+          const sp = new THREE.Mesh(new THREE.BoxGeometry(0.02, rRad * 1.4, 0.014), bike.style === 'dirt' ? engineSilverMat : matteBlkMat);
+          sp.rotation.x = (i / spokeCount) * Math.PI;
+          wGrp.add(sp);
+        }
+        wGrp.add(tire, rim, rotor);
+        return wGrp;
+      }
+
+      const rearZ = bike.style === 'cruiser' ? 0.84 : 0.68;
+      const rearWheel = makeWheel(true);
+      rearWheel.position.set(0, bike.wheelR, rearZ);
+      pitchPivot.add(rearWheel);
+
+      const swingarm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.075, rearZ - 0.12), matteBlkMat);
+      swingarm.position.set(0, bike.wheelR + 0.02, rearZ * 0.62);
+      pitchPivot.add(swingarm);
+
+      const engMat = bike.style === 'commuter' || bike.style === 'cruiser' ? engineSilverMat : matteBlkMat;
+      const crankcase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.34), engMat);
+      crankcase.position.set(0, 0.35, 0.04);
+      pitchPivot.add(crankcase);
+
+      if (bike.cylType === 'vtwin') {
+        const cylF = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 10), engineSilverMat);
+        cylF.position.set(0, 0.52, -0.06); cylF.rotation.x = -0.45;
+        const cylR = cylF.clone();
+        cylR.position.set(0, 0.52, 0.12); cylR.rotation.x = 0.45;
+        pitchPivot.add(cylF, cylR);
+      } else if (bike.cylType === 'inline4' || bike.cylType === 'triple') {
+        const bank = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.22), engineSilverMat);
+        bank.position.set(0, 0.52, -0.04); bank.rotation.x = -0.35;
+        pitchPivot.add(bank);
+      } else {
+        const cyl = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.22, 0.18), engineSilverMat);
+        cyl.position.set(0, 0.52, -0.02); cyl.rotation.x = -0.22;
+        pitchPivot.add(cyl);
+      }
+
+      if (bike.style === 'cruiser') {
+        for (const zOff of [-0.04, 0.05]) {
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 1.05, 10), engineSilverMat);
+          pipe.rotation.x = Math.PI / 2;
+          pipe.position.set(0.21, 0.25 + zOff, 0.45);
+          pitchPivot.add(pipe);
+        }
+      } else if (bike.style === 'dirt') {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.040, 0.46, 10), engineSilverMat);
+        pipe.rotation.x = Math.PI / 2 - 0.18;
+        pipe.position.set(0.16, 0.72, 0.52);
+        pitchPivot.add(pipe);
+      } else {
+        const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.48, 10), bike.style === 'commuter' ? engineSilverMat : matteBlkMat);
+        muffler.position.set(0.20, 0.36, 0.46);
+        muffler.rotation.x = Math.PI / 2 - 0.30;
+        pitchPivot.add(muffler);
+      }
+
+      const tankW = bike.style === 'dirt' || bike.style === 'commuter' ? 0.26 : 0.37;
+      const tankH = bike.style === 'cruiser' ? 0.18 : 0.23;
+      const tank = new THREE.Mesh(new THREE.BoxGeometry(tankW, tankH, 0.52), paintMat);
+      tank.position.set(0, bike.seatH + 0.06, -0.13);
+      tank.rotation.x = bike.style === 'cruiser' ? -0.22 : -0.10;
+      pitchPivot.add(tank);
+
+      const fuelCap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 10), engineSilverMat);
+      fuelCap.position.set(0, bike.seatH + 0.18, -0.16);
+      pitchPivot.add(fuelCap);
+
+      if (bike.style === 'sport' || bike.style === 'superbike') {
+        for (const s of [-1, 1]) {
+          const sideFairing = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.62), paintMat);
+          sideFairing.position.set(s * 0.22, 0.58, -0.34);
+          sideFairing.rotation.y = s * 0.12;
+          pitchPivot.add(sideFairing);
+
+          if (bike.cc === 1000) {
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.12), accentMat);
+            wing.position.set(s * 0.28, 0.72, -0.52);
+            wing.rotation.z = s * 0.15;
+            pitchPivot.add(wing);
+          }
+        }
+      } else if (bike.style === 'naked' || bike.style === 'hyper') {
+        for (const s of [-1, 1]) {
+          const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.20, 0.28), accentMat);
+          shroud.position.set(s * 0.20, bike.seatH, -0.27);
+          shroud.rotation.y = s * 0.24;
+          pitchPivot.add(shroud);
+        }
+      } else if (bike.style === 'adv') {
+        for (const s of [-1, 1]) {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.36, 0.46), engineSilverMat);
+          box.position.set(s * 0.31, bike.seatH - 0.14, 0.55);
+          pitchPivot.add(box);
+        }
+      }
+
+      const seatColor = bike.style === 'cafe' ? 0x78350f : 0x181b20;
+      const seatMat = new THREE.MeshStandardMaterial({ color: seatColor, roughness: 0.85 });
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.08, 0.44), seatMat);
+      seat.position.set(0, bike.seatH, 0.26);
+      pitchPivot.add(seat);
+
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.10, 0.40), bike.style === 'cruiser' ? paintMat : accentMat);
+      tail.position.set(0, bike.seatH + 0.05, 0.60);
+      tail.rotation.x = bike.style === 'cruiser' ? -0.15 : 0.20;
+      pitchPivot.add(tail);
+
+      const tailLight = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.045, 0.04),
+        new THREE.MeshBasicMaterial({ color: 0x991b1b })
+      );
+      tailLight.position.set(0, bike.seatH + 0.08, 0.81);
+      pitchPivot.add(tailLight);
+
+      const steerPivot = new THREE.Group();
+      const forkLen = bike.style === 'dirt' || bike.style === 'adv' ? 0.72 : (bike.style === 'cruiser' ? 0.76 : 0.62);
+      steerPivot.position.set(0, bike.seatH + 0.09, bike.style === 'cruiser' ? -0.48 : -0.41);
+      steerPivot.rotation.x = bike.rake;
+      pitchPivot.add(steerPivot);
+
+      const forkUpperGeo = new THREE.CylinderGeometry(0.025, 0.025, forkLen, 10);
+      const forkL = new THREE.Mesh(forkUpperGeo, forkMat); forkL.position.set(-0.11, -forkLen * 0.34, 0);
+      const forkR = new THREE.Mesh(forkUpperGeo, forkMat); forkR.position.set(0.11, -forkLen * 0.34, 0);
+      steerPivot.add(forkL, forkR);
+
+      const frontSlider = new THREE.Group();
+      steerPivot.add(frontSlider);
+      const sliderGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.38, 8);
+      const sL = new THREE.Mesh(sliderGeo, engineSilverMat); sL.position.set(-0.11, -forkLen * 0.72, 0);
+      const sR = new THREE.Mesh(sliderGeo, engineSilverMat); sR.position.set(0.11, -forkLen * 0.72, 0);
+      frontSlider.add(sL, sR);
+
+      const frontWheel = makeWheel(false);
+      frontWheel.position.set(0, -forkLen * 1.02, 0);
+      frontSlider.add(frontWheel);
+
+      const fender = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.04, 0.36), paintMat);
+      if (bike.style === 'dirt' || bike.style === 'adv') {
+        fender.position.set(0, -0.10, -0.22);
+        fender.rotation.x = -0.25;
+        steerPivot.add(fender);
+      } else {
+        fender.position.set(0, -forkLen * 0.56, -0.02);
+        frontSlider.add(fender);
+      }
+
+      const isClipOn = (bike.style === 'sport' || bike.style === 'superbike' || bike.style === 'cafe');
+      const barY = isClipOn ? 0.08 : (bike.style === 'cruiser' ? 0.24 : 0.15);
+      const barZ = bike.style === 'cruiser' ? 0.12 : 0.02;
+
+      const barCenter = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, isClipOn ? 0.56 : 0.68, 10), bike.style === 'cruiser' ? engineSilverMat : matteBlkMat);
+      barCenter.rotation.z = Math.PI / 2;
+      barCenter.position.set(0, barY, barZ);
+      steerPivot.add(barCenter);
+
+      const gripGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.14, 10);
+      const gX = isClipOn ? 0.23 : 0.28;
+      const gripL = new THREE.Mesh(gripGeo, matteBlkMat); gripL.rotation.z = Math.PI / 2; gripL.position.set(-gX, barY, barZ);
+      const gripR = new THREE.Mesh(gripGeo, matteBlkMat); gripR.rotation.z = Math.PI / 2; gripR.position.set(gX, barY, barZ);
+      steerPivot.add(gripL, gripR);
+
+      const clutchLeverPivot = new THREE.Group();
+      clutchLeverPivot.position.set(-(gX - 0.07), barY, barZ - 0.02);
+      const cLever = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.014, 0.022), engineSilverMat);
+      cLever.position.set(-0.07, 0, -0.025);
+      clutchLeverPivot.add(cLever);
+      steerPivot.add(clutchLeverPivot);
+
+      const brakeLeverPivot = new THREE.Group();
+      brakeLeverPivot.position.set(gX - 0.07, barY, barZ - 0.02);
+      const bLever = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.014, 0.022), engineSilverMat);
+      bLever.position.set(0.07, 0, -0.025);
+      brakeLeverPivot.add(bLever);
+      steerPivot.add(brakeLeverPivot);
+
+      for (const s of [-1, 1]) {
+        const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.13, 0.014), matteBlkMat);
+        stalk.position.set(s * (gX - 0.04), barY + 0.07, barZ - 0.01);
+        stalk.rotation.z = -s * 0.42;
+        const mir = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.024), matteBlkMat);
+        mir.position.set(s * (gX + 0.02), barY + 0.13, barZ);
+        steerPivot.add(stalk, mir);
+      }
+
+      const lcdDash = new THREE.Mesh(
+        new THREE.BoxGeometry(0.19, 0.10, 0.02),
+        new THREE.MeshBasicMaterial({ map: dashTex })
+      );
+      lcdDash.position.set(0, barY + 0.01, -0.11);
+      lcdDash.rotation.x = -0.75;
+      steerPivot.add(lcdDash);
+
+      let headLampMesh;
+      if (bike.style === 'commuter' || bike.style === 'cafe' || bike.style === 'cruiser') {
+        const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.08, 0.14, 12), bike.style === 'cruiser' ? engineSilverMat : matteBlkMat);
+        bucket.rotation.x = Math.PI / 2;
+        bucket.position.set(0, 0.0, -0.14);
+        headLampMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 12), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+        headLampMesh.rotation.x = Math.PI / 2;
+        headLampMesh.position.set(0, 0.0, -0.21);
+        steerPivot.add(bucket, headLampMesh);
+      } else {
+        const mask = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.21, 0.18), paintMat);
+        mask.position.set(0, -0.02, -0.15);
+        headLampMesh = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.08, 0.03), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+        headLampMesh.position.set(0, -0.02, -0.24);
+        steerPivot.add(mask, headLampMesh);
+      }
+
+      if (bike.style === 'sport' || bike.style === 'superbike' || bike.style === 'adv') {
+        const wsH = bike.style === 'adv' ? 0.34 : 0.24;
+        const ws = new THREE.Mesh(new THREE.BoxGeometry(0.32, wsH, 0.015), glassMat);
+        ws.position.set(0, barY + 0.14, -0.16);
+        ws.rotation.x = bike.style === 'adv' ? -0.42 : -0.78;
+        steerPivot.add(ws);
+      }
+
+      const headSpot = new THREE.SpotLight(0xe0f2fe, 2.5, 85, Math.PI / 5, 0.45, 1.2);
+      headSpot.position.set(0, 0.0, -0.25);
+      const headTarget = new THREE.Object3D();
+      headTarget.position.set(0, -1.8, -22);
+      steerPivot.add(headSpot, headTarget);
+      headSpot.target = headTarget;
+
+      const riderGroup = new THREE.Group();
+      const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72 });
+      const helmetMat = new THREE.MeshStandardMaterial({ color: bike.color, metalness: 0.55, roughness: 0.2 });
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.46, 0.21), jacketMat);
+      torso.position.set(0, bike.seatH + 0.33, 0.14);
+      torso.rotation.x = isClipOn ? -0.72 : -0.35;
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), helmetMat);
+      helmet.position.set(0, bike.seatH + 0.60, isClipOn ? -0.04 : 0.04);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.075, 0.12), matteBlkMat);
+      visor.position.set(0, bike.seatH + 0.59, (isClipOn ? -0.04 : 0.04) - 0.10);
+      riderGroup.add(torso, helmet, visor);
+      riderGroup.visible = (sim.cameraMode === 1);
+      pitchPivot.add(riderGroup);
+
+      bikeModelRefs = {
+        rearWheel, frontWheel, steerPivot, frontSlider,
+        clutchLeverPivot, brakeLeverPivot, gripR,
+        tailLight, headLamp: headLampMesh, headSpot, riderGroup
+      };
+    }
+
+    // =========================================================================
+    // 8. AI HIGHWAY TRAFFIC VEHICLES
+    // =========================================================================
+    const trafficList = [];
+    const carColors = [0x3b82f6, 0xeab308, 0x10b981, 0xf8fafc, 0x64748b, 0x8b5cf6];
+
+    function createTrafficCar(isTruck, colorHex) {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.4, roughness: 0.35 });
+      const winMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
+
+      if (isTruck) {
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.1, 1.9), bodyMat);
+        cab.position.set(0, 1.25, -1.7); cab.castShadow = !isMobileDevice;
+        const cargo = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.5, 4.4), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 }));
+        cargo.position.set(0, 1.45, 1.5); cargo.castShadow = !isMobileDevice;
+        g.add(cab, cargo);
+      } else {
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.70, 4.1), bodyMat);
+        chassis.position.set(0, 0.60, 0); chassis.castShadow = !isMobileDevice;
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.56, 2.0), winMat);
+        cabin.position.set(0, 1.20, 0.15);
+        g.add(chassis, cabin);
+      }
+
+      const wGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10);
+      for (const x of [-0.84, 0.84]) {
+        for (const z of [-1.3, 1.3]) {
+          const w = new THREE.Mesh(wGeo, tireMat);
+          w.rotation.z = Math.PI / 2;
+          w.position.set(x, 0.34, z);
+          g.add(w);
+        }
+      }
+
+      const tlMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+      const zBack = isTruck ? 3.72 : 2.07;
+      for (const x of [-0.68, 0.68]) {
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.15, 0.05), tlMat);
+        tl.position.set(x, 0.70, zBack);
+        g.add(tl);
+      }
+      return g;
+    }
+
+    const numTraffic = isMobileDevice ? 12 : 16;
+    for (let i = 0; i < numTraffic; i++) {
+      const idx = Math.floor(((i + 0.5) / numTraffic) * TRACK_SAMPLES);
+      const laneSide = (i % 2 === 0) ? -2.35 : 2.35;
+      const isTruck = i % 4 === 0;
+      const mesh = createTrafficCar(isTruck, carColors[i % carColors.length]);
+      scene.add(mesh);
+      trafficList.push({
+        mesh,
+        sampleF: idx,
+        laneOffset: laneSide,
+        speed: isTruck ? (9.5 + Math.random() * 3.5) : (13 + Math.random() * 6.5),
+        halfLen: isTruck ? 3.6 : 2.1,
+        halfWid: isTruck ? 1.05 : 0.90
+      });
+    }
+
+    // =========================================================================
+    // 9. MULTI-TOUCH SWIPE SLIDERS + STEER PAD + TILT STEERING + KEYBOARD
+    // =========================================================================
+    const keys = {};
+    const analogTouch = { throttle: 0, brake: 0, clutch: 0, steer: 0, clutchLocked: false };
+    let tiltEnabled = false;
+    let tiltSteerVal = 0;
+
+    const sim = {
+      pos: new THREE.Vector3(-2.3, 0, -6),
+      heading: 0,
+      speed: 0,
+      leanAngle: 0,
+      pitchAngle: 0,
+      forkComp: 0,
+      nearestIdx: 0,
+      surface: 'ASPHALT',
+
+      gear: 0,
+      rpm: 0,
+      engineRunning: false,
+      cranking: false,
+      crankTimer: 0,
+      autoClutch: false,
+      clutchPulled: 0,
+      throttle: 0,
+      brake: 0,
+      steerInput: 0,
+      headLightOn: true,
+      trafficOn: true,
+      engTemp: 62,
+      odoKm: 0,
+
+      cameraMode: 0,
+      lap: 1,
+      lapTime: 0,
+      passedHalfway: false,
+      prevThrottle: 0,
+      bumpCooldown: 0,
+      alertText: '',
+      alertTimer: 0
+    };
+
+    const alertBanner = document.getElementById('alert-banner');
+    function showAlert(msg, duration = 2.0) {
+      sim.alertText = msg;
+      sim.alertTimer = duration;
+    }
+
+    // Attach True Multi-Touch Vertical Swipe Slider
+    function attachVerticalSwipeSlider(sliderId, fillId, knobId, pctId, propName, onReleaseLockCheck) {
+      const el = document.getElementById(sliderId);
+      const fill = document.getElementById(fillId);
+      const knob = document.getElementById(knobId);
+      const pct = document.getElementById(pctId);
+      let activeTouchId = null;
+      let mouseActive = false;
+
+      function updateFromClientY(clientY) {
+        const rect = el.getBoundingClientRect();
+        // Map bottom 12px..top 12px cleanly to 0..1
+        const pad = 10;
+        const raw = 1 - (clientY - rect.top - pad) / Math.max(1, rect.height - pad * 2);
+        const val = Math.max(0, Math.min(1, raw));
+        analogTouch[propName] = val;
+        if (propName === 'clutch' && val < 0.12 && analogTouch.clutchLocked) {
+          analogTouch.clutchLocked = false;
+          document.getElementById('btn-clutch-lock').classList.remove('locked');
+        }
+      }
+
+      el.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (activeTouchId === null && e.changedTouches.length > 0) {
+          const t = e.changedTouches[0];
+          activeTouchId = t.identifier;
+          updateFromClientY(t.clientY);
+        }
+      }, { passive: false });
+
+      el.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === activeTouchId) {
+            updateFromClientY(t.clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+
+      const endTouch = (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === activeTouchId) {
+            activeTouchId = null;
+            if (!onReleaseLockCheck || !onReleaseLockCheck()) {
+              analogTouch[propName] = 0;
+            }
+            break;
+          }
+        }
+      };
+      el.addEventListener('touchend', endTouch);
+      el.addEventListener('touchcancel', endTouch);
+
+      // Mouse drag fallback for PC testing
+      el.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        mouseActive = true;
+        updateFromClientY(e.clientY);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (mouseActive) updateFromClientY(e.clientY);
+      });
+      window.addEventListener('mouseup', () => {
+        if (mouseActive) {
+          mouseActive = false;
+          if (!onReleaseLockCheck || !onReleaseLockCheck()) {
+            analogTouch[propName] = 0;
+          }
+        }
+      });
+
+      return function renderSliderUI(actualVal) {
+        const p = Math.round(actualVal * 100);
+        fill.style.height = `${p}%`;
+        pct.textContent = `${p}%`;
+        const maxBottom = el.clientHeight - 24;
+        knob.style.bottom = `${4 + actualVal * Math.max(0, maxBottom)}px`;
+      };
+    }
+
+    const renderThrotSlider = attachVerticalSwipeSlider('slider-throt', 'fill-throt', 'knob-throt', 'pct-throt', 'throttle');
+    const renderBrakeSlider = attachVerticalSwipeSlider('slider-brake', 'fill-brake', 'knob-brake', 'pct-brake', 'brake');
+    const renderClutchSlider = attachVerticalSwipeSlider('slider-clutch', 'fill-clutch', 'knob-clutch', 'pct-clutch', 'clutch', () => analogTouch.clutchLocked);
+
+    // Clutch Lock Button (Helpful on mobile!)
+    const clutchLockBtn = document.getElementById('btn-clutch-lock');
+    clutchLockBtn.addEventListener('click', () => {
+      analogTouch.clutchLocked = !analogTouch.clutchLocked;
+      analogTouch.clutch = analogTouch.clutchLocked ? 1.0 : 0.0;
+      clutchLockBtn.classList.toggle('locked', analogTouch.clutchLocked);
+    });
+
+    // Horizontal Analog Steer Swipe Pad
+    (function setupSteerPad() {
+      const pad = document.getElementById('steer-pad');
+      const ind = document.getElementById('steer-ind');
+      let activeId = null;
+      let mouseDown = false;
+
+      function updateSteer(clientX) {
+        const rect = pad.getBoundingClientRect();
+        const norm = ((clientX - rect.left) / rect.width) * 2 - 1; // -1 left, +1 right
+        const clamped = Math.max(-1, Math.min(1, norm * 1.18));
+        analogTouch.steer = -clamped; // +1 = Steer Left, -1 = Steer Right
+      }
+
+      pad.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (activeId === null && e.changedTouches.length > 0) {
+          activeId = e.changedTouches[0].identifier;
+          updateSteer(e.changedTouches[0].clientX);
+        }
+      }, { passive: false });
+
+      pad.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === activeId) updateSteer(t.clientX);
+        }
+      }, { passive: false });
+
+      const endSteer = (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === activeId) { activeId = null; analogTouch.steer = 0; }
+        }
+      };
+      pad.addEventListener('touchend', endSteer);
+      pad.addEventListener('touchcancel', endSteer);
+
+      pad.addEventListener('mousedown', (e) => { e.preventDefault(); mouseDown = true; updateSteer(e.clientX); });
+      window.addEventListener('mousemove', (e) => { if (mouseDown) updateSteer(e.clientX); });
+      window.addEventListener('mouseup', () => { if (mouseDown) { mouseDown = false; analogTouch.steer = 0; } });
+
+      window.updateSteerPadUI = (val) => {
+        const pct = 50 - val * 36;
+        ind.style.left = `${pct}%`;
+      };
+    })();
+
+    // Gear Shifter Pad (Supports BOTH Tap Buttons AND Swipe Up/Down!)
+    (function setupGearSwipe() {
+      const gPad = document.getElementById('gear-pad');
+      let startY = null;
+      let swiped = false;
+      gPad.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button')) return; // Let buttons handle direct taps
+        e.preventDefault();
+        startY = e.changedTouches[0].clientY;
+        swiped = false;
+      }, { passive: false });
+
+      gPad.addEventListener('touchmove', (e) => {
+        if (startY === null || swiped) return;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (dy < -22) { shiftUp(); swiped = true; }
+        else if (dy > 22) { shiftDown(); swiped = true; }
+      }, { passive: false });
+
+      gPad.addEventListener('touchend', () => { startY = null; swiped = false; });
+    })();
+
+    // DeviceOrientation Tilt-to-Steer
+    const tiltBtn = document.getElementById('tilt-btn');
+    function handleOrientation(e) {
+      if (!tiltEnabled) return;
+      const angle = (screen.orientation && typeof screen.orientation.angle === 'number')
+        ? screen.orientation.angle : (window.orientation || 0);
+      let rawDeg = 0;
+      if (angle === 90) rawDeg = -(e.beta || 0);
+      else if (angle === -90 || angle === 270) rawDeg = (e.beta || 0);
+      else rawDeg = -(e.gamma || 0);
+
+      // Deadzone 3 deg, max lean at 28 deg
+      const dead = 3.0;
+      if (Math.abs(rawDeg) < dead) tiltSteerVal = 0;
+      else tiltSteerVal = Math.max(-1, Math.min(1, (rawDeg - Math.sign(rawDeg) * dead) / 25));
+    }
+
+    tiltBtn.addEventListener('click', async () => {
+      if (!tiltEnabled && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          if (perm !== 'granted') {
+            showAlert('TILT PERMISSION DENIED', 2.0);
+            return;
+          }
+        } catch (err) {
+          showAlert('TILT NOT SUPPORTED ON THIS BROWSER', 2.0);
+          return;
+        }
+      }
+      tiltEnabled = !tiltEnabled;
+      if (!tiltEnabled) tiltSteerVal = 0;
+      tiltBtn.textContent = tiltEnabled ? 'TILT: ON' : 'TILT: OFF';
+      tiltBtn.classList.toggle('active', tiltEnabled);
+    });
+    window.addEventListener('deviceorientation', handleOrientation);
+
+    // =========================================================================
+    // 10. GARAGE, SHIFTING & ACTIONS
+    // =========================================================================
+    function selectBike(idx) {
+      currentBikeIdx = idx;
+      currentBike = BIKES[idx];
+      buildDynamicBike(currentBike);
+
+      document.getElementById('hud-cc').textContent = `${currentBike.cc} CC`;
+      document.getElementById('hud-name').textContent = currentBike.name;
+      document.getElementById('hud-type').textContent = currentBike.type;
+
+      const ladder = document.getElementById('ui-gear-ladder');
+      ladder.innerHTML = '';
+      for (let g = 0; g <= currentBike.gearTops.length; g++) {
+        const sp = document.createElement('span');
+        sp.className = 'g-pip';
+        sp.textContent = g === 0 ? 'N' : g;
+        sp.dataset.g = g;
+        ladder.appendChild(sp);
+      }
+
+      sim.gear = 0;
+      sim.speed = 0;
+      if (sim.engineRunning) sim.rpm = currentBike.idleRPM;
+
+      bikeModelRefs.headSpot.visible = sim.headLightOn;
+      bikeModelRefs.headLamp.material.color.setHex(sim.headLightOn ? 0xe0f2fe : 0x334155);
+
+      document.querySelectorAll('.bike-card').forEach(el => {
+        el.classList.toggle('selected', Number(el.dataset.idx) === idx);
+      });
+    }
+
+    function populateGarageGrid(containerId) {
+      const grid = document.getElementById(containerId);
+      grid.innerHTML = '';
+      BIKES.forEach((b, i) => {
+        const card = document.createElement('div');
+        card.className = 'bike-card' + (i === currentBikeIdx ? ' selected' : '');
+        card.dataset.idx = i;
+        const topSpd = b.gearTops[b.gearTops.length - 1];
+        const colorHex = '#' + b.color.toString(16).padStart(6, '0');
+        card.innerHTML = `
+          <div class="bc-top">
+            <span class="bc-cc">${b.cc} CC</span>
+            <span class="bc-dot" style="background:${colorHex};"></span>
+          </div>
+          <div class="bc-name">${b.name}</div>
+          <div class="bc-type">${b.type}</div>
+          <div class="bc-stats">${b.hp} | ${b.gearTops.length}-Speed<br>Top: ${topSpd} km/h</div>
+        `;
+        card.addEventListener('click', () => selectBike(i));
+        grid.appendChild(card);
+      });
+    }
+
+    populateGarageGrid('start-garage-grid');
+    populateGarageGrid('modal-garage-grid');
+    selectBike(2);
+
+    const garageModal = document.getElementById('garage-modal');
+    function toggleGarageModal() {
+      const open = garageModal.style.display === 'flex';
+      garageModal.style.display = open ? 'none' : 'flex';
+    }
+    document.getElementById('garage-btn').addEventListener('click', toggleGarageModal);
+    document.getElementById('close-garage-btn').addEventListener('click', () => { garageModal.style.display = 'none'; });
+
+    function canShiftGear() {
+      return sim.autoClutch || keys['Space'] || analogTouch.clutch >= 0.45 || analogTouch.clutchLocked || sim.clutchPulled >= 0.45;
+    }
+
+    function shiftUp() {
+      if (!canShiftGear()) {
+        audio.playGearReject();
+        showAlert('PULL CLUTCH (SWIPE UP / SPACE) TO SHIFT!', 1.8);
+        return;
+      }
+      if (sim.gear < currentBike.gearTops.length) {
+        sim.gear++;
+        audio.playShiftClunk();
+      }
+    }
+
+    function shiftDown() {
+      if (!canShiftGear()) {
+        audio.playGearReject();
+        showAlert('PULL CLUTCH (SWIPE UP / SPACE) TO SHIFT!', 1.8);
+        return;
+      }
+      if (sim.gear > 0) {
+        sim.gear--;
+        audio.playShiftClunk();
+      }
+    }
+
+    function shiftToNeutral() {
+      if (!canShiftGear()) {
+        audio.playGearReject();
+        showAlert('PULL CLUTCH TO SHIFT TO NEUTRAL!', 1.8);
+        return;
+      }
+      if (sim.gear !== 0) {
+        sim.gear = 0;
+        audio.playShiftClunk();
+      }
+    }
+
+    function triggerStarter() {
+      audio.init();
+      if (sim.engineRunning || sim.cranking) return;
+      if (sim.gear === 0 || canShiftGear()) {
+        sim.cranking = true;
+        sim.crankTimer = 0.36;
+        audio.playStarterWhir();
+      } else {
+        showAlert('PULL CLUTCH OR SHIFT TO [N] TO START', 2.2);
+      }
+    }
+
+    function resetBike() {
+      const p = trackPoints[sim.nearestIdx];
+      const t = trackTangents[sim.nearestIdx];
+      const r = trackRights[sim.nearestIdx];
+      sim.pos.copy(p).addScaledVector(r, -2.0);
+      sim.heading = Math.atan2(-t.x, -t.z);
+      sim.speed = 0;
+      sim.leanAngle = 0;
+      sim.pitchAngle = 0;
+      sim.gear = 0;
+    }
+
+    const camNames = ['HELMET', 'CHASE', 'TANK'];
+    const camBtn = document.getElementById('cam-btn');
+    function toggleCamera() {
+      sim.cameraMode = (sim.cameraMode + 1) % 3;
+      camBtn.textContent = `CAM: ${camNames[sim.cameraMode]} (F)`;
+      if (bikeModelRefs) bikeModelRefs.riderGroup.visible = (sim.cameraMode === 1);
+    }
+
+    function toggleHeadlight() {
+      sim.headLightOn = !sim.headLightOn;
+      if (bikeModelRefs) {
+        bikeModelRefs.headSpot.visible = sim.headLightOn;
+        bikeModelRefs.headLamp.material.color.setHex(sim.headLightOn ? 0xe0f2fe : 0x334155);
+      }
+      document.getElementById('light-btn').classList.toggle('blue', sim.headLightOn);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
+      if (e.repeat) return;
+      keys[e.code] = true;
+
+      if (e.code === 'KeyQ') shiftUp();
+      if (e.code === 'KeyE') shiftDown();
+      if (e.code === 'KeyN') shiftToNeutral();
+      if (e.code === 'KeyX') triggerStarter();
+      if (e.code === 'KeyC') toggleHeadlight();
+      if (e.code === 'KeyF') toggleCamera();
+      if (e.code === 'KeyG') toggleGarageModal();
+      if (e.code === 'KeyR') resetBike();
+      if (e.code === 'KeyV') audio.setHorn(true);
+      if (e.code === 'KeyH') {
+        const hb = document.getElementById('help-box');
+        hb.style.display = hb.style.display === 'none' ? 'block' : 'none';
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+      if (e.code === 'KeyV') audio.setHorn(false);
+    });
+
+    document.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', function () { this.blur(); });
+    });
+
+    const hornBtn = document.getElementById('btn-horn');
+    hornBtn.addEventListener('touchstart', (e) => { e.preventDefault(); audio.setHorn(true); hornBtn.classList.add('pressed'); }, { passive: false });
+    hornBtn.addEventListener('mousedown', (e) => { e.preventDefault(); audio.setHorn(true); hornBtn.classList.add('pressed'); });
+    const hornOff = () => { audio.setHorn(false); hornBtn.classList.remove('pressed'); };
+    window.addEventListener('touchend', hornOff);
+    window.addEventListener('mouseup', hornOff);
+
+    document.getElementById('btn-reset').addEventListener('click', resetBike);
+
+    // Gear button touchstart for zero-latency multi-touch tapping while holding Clutch!
+    const gUpBtn = document.getElementById('btn-gear-up');
+    const gDnBtn = document.getElementById('btn-gear-dn');
+    gUpBtn.addEventListener('touchstart', (e) => { e.preventDefault(); shiftUp(); }, { passive: false });
+    gUpBtn.addEventListener('click', (e) => { if (e.detail !== 0) shiftUp(); });
+    gDnBtn.addEventListener('touchstart', (e) => { e.preventDefault(); shiftDown(); }, { passive: false });
+    gDnBtn.addEventListener('click', (e) => { if (e.detail !== 0) shiftDown(); });
+
+    document.getElementById('ign-btn').addEventListener('click', triggerStarter);
+    camBtn.addEventListener('click', toggleCamera);
+    document.getElementById('light-btn').addEventListener('click', toggleHeadlight);
+
+    document.getElementById('gfx-btn').addEventListener('click', () => {
+      gfxMode = gfxMode === 'ECO' ? 'HIGH' : 'ECO';
+      applyGfxMode();
+    });
+
+    const assistBtn = document.getElementById('assist-btn');
+    assistBtn.addEventListener('click', () => {
+      sim.autoClutch = !sim.autoClutch;
+      assistBtn.textContent = sim.autoClutch ? 'CLUTCH: AUTO' : 'CLUTCH: MANUAL';
+      assistBtn.classList.toggle('active', sim.autoClutch);
+    });
+
+    const trafficBtn = document.getElementById('traffic-btn');
+    trafficBtn.addEventListener('click', () => {
+      sim.trafficOn = !sim.trafficOn;
+      trafficBtn.textContent = sim.trafficOn ? 'TRAFFIC: ON' : 'TRAFFIC: OFF';
+      trafficBtn.classList.toggle('active', sim.trafficOn);
+      trafficList.forEach(tr => tr.mesh.visible = sim.trafficOn);
+    });
+
+    const muteBtn = document.getElementById('mute-btn');
+    muteBtn.addEventListener('click', () => {
+      audio.setMuted(!audio.muted);
+      muteBtn.textContent = audio.muted ? 'AUDIO: OFF' : 'AUDIO: ON';
+    });
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+      audio.init();
+      document.getElementById('start-overlay').style.display = 'none';
+    });
+
+    // =========================================================================
+    // 11. TRACK POSITIONING & MINIMAP
+    // =========================================================================
+    function findNearestTrackPoint(pos, lastIdx) {
+      let bestIdx = lastIdx;
+      let bestDistSq = Infinity;
+      for (let offset = -36; offset <= 36; offset++) {
+        const idx = (lastIdx + offset + TRACK_SAMPLES) % TRACK_SAMPLES;
+        const p = trackPoints[idx];
+        const dx = pos.x - p.x;
+        const dz = pos.z - p.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestDistSq) { bestDistSq = dSq; bestIdx = idx; }
+      }
+      if (bestDistSq > 900) {
+        for (let idx = 0; idx < TRACK_SAMPLES; idx++) {
+          const p = trackPoints[idx];
+          const dx = pos.x - p.x;
+          const dz = pos.z - p.z;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < bestDistSq) { bestDistSq = dSq; bestIdx = idx; }
+        }
+      }
+      return bestIdx;
+    }
+
+    const mmCanvas = document.getElementById('minimap');
+    const mmCtx = mmCanvas.getContext('2d');
+    let mmMinX = Infinity, mmMaxX = -Infinity, mmMinZ = Infinity, mmMaxZ = -Infinity;
+    for (const p of trackPoints) {
+      if (p.x < mmMinX) mmMinX = p.x;
+      if (p.x > mmMaxX) mmMaxX = p.x;
+      if (p.z < mmMinZ) mmMinZ = p.z;
+      if (p.z > mmMaxZ) mmMaxZ = p.z;
+    }
+    const mmSpan = Math.max(mmMaxX - mmMinX, mmMaxZ - mmMinZ);
+
+    function drawMinimap() {
+      mmCtx.clearRect(0, 0, 136, 136);
+      const pad = 15;
+      const scale = (136 - pad * 2) / mmSpan;
+      const mapX = (x) => pad + (x - mmMinX) * scale;
+      const mapY = (z) => pad + (z - mmMinZ) * scale;
+
+      mmCtx.beginPath();
+      for (let i = 0; i < TRACK_SAMPLES; i += 4) {
+        const p = trackPoints[i];
+        if (i === 0) mmCtx.moveTo(mapX(p.x), mapY(p.z));
+        else mmCtx.lineTo(mapX(p.x), mapY(p.z));
+      }
+      mmCtx.closePath();
+      mmCtx.strokeStyle = '#475569';
+      mmCtx.lineWidth = 4;
+      mmCtx.stroke();
+
+      if (sim.trafficOn) {
+        mmCtx.fillStyle = '#38bdf8';
+        for (const tr of trafficList) {
+          mmCtx.fillRect(mapX(tr.mesh.position.x) - 1.5, mapY(tr.mesh.position.z) - 1.5, 3, 3);
+        }
+      }
+
+      mmCtx.beginPath();
+      mmCtx.arc(mapX(sim.pos.x), mapY(sim.pos.z), 4.5, 0, Math.PI * 2);
+      mmCtx.fillStyle = '#ff3b2f';
+      mmCtx.fill();
+      mmCtx.strokeStyle = '#fff';
+      mmCtx.lineWidth = 1.5;
+      mmCtx.stroke();
+    }
+
+    // =========================================================================
+    // 12. PHYSICS ENGINE (Works with Analog Touch Sliders + Keyboard!)
+    // =========================================================================
+    function getBikeTorque(rpm, bike) {
+      const red = bike.redlineRPM;
+      let lim = 1.0;
+      if (rpm > red + 40) lim = Math.max(0, (red + 140 - rpm) / 100);
+      const frac = Math.min(1, Math.max(0, rpm / red));
+      let curve;
+      if (bike.cylType === 'vtwin') curve = 0.78 + 0.22 * Math.sin(frac * Math.PI * 0.85);
+      else if (bike.cylType === 'inline4' || bike.cylType === 'triple') curve = 0.58 + 0.42 * Math.sin(Math.pow(frac, 0.85) * Math.PI * 0.78);
+      else curve = 0.70 + 0.30 * Math.sin(frac * Math.PI * 0.82);
+      return bike.peakTorque * curve * lim;
+    }
+
+    function updateTraffic(dt) {
+      if (!sim.trafficOn) return;
+      if (sim.bumpCooldown > 0) sim.bumpCooldown -= dt;
+
+      for (const tr of trafficList) {
+        const i0 = Math.floor(tr.sampleF) % TRACK_SAMPLES;
+        const i1 = (i0 + 1) % TRACK_SAMPLES;
+        const segLen = Math.max(0.5, trackPoints[i0].distanceTo(trackPoints[i1]));
+        tr.sampleF = (tr.sampleF + (tr.speed * dt) / segLen) % TRACK_SAMPLES;
+
+        const frac = tr.sampleF - Math.floor(tr.sampleF);
+        const idxA = Math.floor(tr.sampleF) % TRACK_SAMPLES;
+        const idxB = (idxA + 1) % TRACK_SAMPLES;
+
+        const pos = new THREE.Vector3().lerpVectors(trackPoints[idxA], trackPoints[idxB], frac);
+        const tan = new THREE.Vector3().lerpVectors(trackTangents[idxA], trackTangents[idxB], frac).normalize();
+        const right = new THREE.Vector3().crossVectors(tan, worldUp).normalize();
+
+        pos.addScaledVector(right, tr.laneOffset);
+        tr.mesh.position.copy(pos);
+        tr.mesh.rotation.y = Math.atan2(-tan.x, -tan.z);
+
+        const dx = sim.pos.x - pos.x;
+        const dz = sim.pos.z - pos.z;
+        if (dx * dx + dz * dz < 6.0) {
+          const fwd = new THREE.Vector3(-Math.sin(tr.mesh.rotation.y), 0, -Math.cos(tr.mesh.rotation.y));
+          const rgt = new THREE.Vector3(Math.cos(tr.mesh.rotation.y), 0, -Math.sin(tr.mesh.rotation.y));
+          const rel = new THREE.Vector3(dx, 0, dz);
+          const localZ = rel.dot(fwd);
+          const localX = rel.dot(rgt);
+
+          if (Math.abs(localX) < tr.halfWid + 0.35 && Math.abs(localZ) < tr.halfLen + 0.72) {
+            if (sim.bumpCooldown <= 0) {
+              audio.playBump();
+              sim.bumpCooldown = 0.35;
+            }
+            if (Math.abs(localX) / (tr.halfWid + 0.35) > Math.abs(localZ) / (tr.halfLen + 0.72)) {
+              const pushSign = Math.sign(localX) || 1;
+              sim.pos.addScaledVector(rgt, pushSign * ((tr.halfWid + 0.42) - Math.abs(localX)));
+              sim.speed *= 0.80;
+            } else {
+              const pushSign = Math.sign(localZ) || -1;
+              sim.pos.addScaledVector(fwd, pushSign * ((tr.halfLen + 0.80) - Math.abs(localZ)));
+              sim.speed = Math.min(sim.speed * 0.45, tr.speed * 0.9);
+            }
+          }
+        }
+      }
+    }
+
+    function updatePhysics(dt) {
+      if (sim.alertTimer > 0) sim.alertTimer -= dt;
+      const bike = currentBike;
+      const ratios = getBikeTotalRatios(bike);
+
+      const kbThrot = (keys['KeyW'] || keys['ArrowUp']) ? 1 : 0;
+      const kbBrake = (keys['KeyS'] || keys['ArrowDown']) ? 1 : 0;
+      const kbClutch = keys['Space'] ? 1 : 0;
+      const kbSteer = ((keys['KeyA'] || keys['ArrowLeft']) ? 1 : 0) - ((keys['KeyD'] || keys['ArrowRight']) ? 1 : 0);
+
+      // Combine Keyboard + Analog Mobile Swipe Sliders seamlessly!
+      const wantThrottle = Math.max(kbThrot, analogTouch.throttle);
+      const wantBrake = Math.max(kbBrake, analogTouch.brake);
+      const wantClutch = Math.max(kbClutch, analogTouch.clutch);
+
+      sim.throttle += (wantThrottle - sim.throttle) * Math.min(1, dt * 18);
+      sim.brake += (wantBrake - sim.brake) * Math.min(1, dt * 16);
+
+      if (sim.autoClutch) {
+        if (sim.gear > 0 && sim.speed < 5.5) {
+          const targetPull = wantThrottle > 0.05 ? Math.max(0, 0.45 - sim.speed / 10) : 0.95;
+          sim.clutchPulled += (targetPull - sim.clutchPulled) * Math.min(1, dt * 10);
+        } else {
+          sim.clutchPulled += (wantClutch - sim.clutchPulled) * Math.min(1, dt * 14);
+        }
+      } else {
+        // Direct analog feel when dragging touch slider, smooth ramp on key press
+        if (analogTouch.clutch > 0 && kbClutch === 0) {
+          sim.clutchPulled += (analogTouch.clutch - sim.clutchPulled) * Math.min(1, dt * 22);
+        } else {
+          const clutchRate = wantClutch > sim.clutchPulled ? 18 : 6.0;
+          sim.clutchPulled += (wantClutch - sim.clutchPulled) * Math.min(1, dt * clutchRate);
+        }
+      }
+
+      if (sim.prevThrottle > 0.55 && sim.throttle < 0.1 && sim.rpm > bike.redlineRPM * 0.62 && sim.engineRunning) {
+        if (Math.random() < 0.5) audio.playExhaustPop();
+      }
+      sim.prevThrottle = sim.throttle;
+
+      if (sim.cranking) {
+        sim.crankTimer -= dt;
+        if (sim.crankTimer <= 0) {
+          sim.cranking = false;
+          sim.engineRunning = true;
+          sim.rpm = bike.idleRPM;
+        }
+      }
+
+      const MASS = bike.mass;
+      const wheelCirc = 2 * Math.PI * bike.wheelR;
+      const wheelRPM = (sim.speed / wheelCirc) * 60;
+      const totalRatio = ratios[sim.gear] || 0;
+      const lockedEngineRPM = sim.gear > 0 ? wheelRPM * totalRatio : sim.rpm;
+
+      let driveForce = 0;
+
+      if (!sim.engineRunning) {
+        sim.rpm = sim.gear > 0 && sim.clutchPulled < 0.8 ? Math.max(0, lockedEngineRPM) : 0;
+        if (sim.gear > 0 && sim.clutchPulled < 0.55 && sim.speed > 1.2 && lockedEngineRPM > bike.idleRPM * 0.85) {
+          sim.engineRunning = true;
+        }
+      } else {
+        const clutchEngaged = Math.max(0, 1 - sim.clutchPulled);
+        const bite = Math.pow(clutchEngaged, 1.3);
+
+        if (sim.gear === 0 || bite < 0.03) {
+          const revUp = sim.throttle * bike.revRate;
+          const revDown = (sim.rpm - bike.idleRPM) * 3.8;
+          sim.rpm += (revUp - revDown) * dt;
+        } else {
+          const engTorque = sim.throttle * getBikeTorque(sim.rpm, bike) - (1 - sim.throttle) * (bike.peakTorque * 0.16 + sim.rpm * 0.0009);
+          const rpmDiff = sim.rpm - lockedEngineRPM;
+          const slipScale = Math.max(18, bike.peakTorque * 1.4);
+          const slipTorque = Math.max(-slipScale * 0.7, Math.min(slipScale, rpmDiff * 0.018)) * bite;
+          const transmittedTorque = engTorque * bite + slipTorque;
+
+          driveForce = (transmittedTorque * totalRatio * 0.92) / bike.wheelR;
+
+          const clutchDragOnEngine = slipTorque * 1.35;
+          sim.rpm += (engTorque - clutchDragOnEngine) * 140 * dt;
+          sim.rpm += (lockedEngineRPM - sim.rpm) * Math.min(1, bite * 14 * dt);
+
+          const stallRPM = Math.max(600, bike.idleRPM * 0.55);
+          if (sim.rpm < stallRPM && bite > 0.55) {
+            sim.engineRunning = false;
+            sim.rpm = 0;
+            driveForce = -160;
+            showAlert('ENGINE STALLED! PULL CLUTCH & TAP [START]', 2.4);
+          }
+        }
+
+        if (sim.rpm > bike.redlineRPM + 150) sim.rpm = bike.redlineRPM + 100;
+        if (sim.rpm < 0) sim.rpm = 0;
+      }
+
+      const targetTemp = sim.engineRunning ? (82 + (sim.rpm / bike.redlineRPM) * 16) : 64;
+      sim.engTemp += (targetTemp - sim.engTemp) * dt * 0.1;
+
+      sim.nearestIdx = findNearestTrackPoint(sim.pos, sim.nearestIdx);
+      const trackPt = trackPoints[sim.nearestIdx];
+      const trackTan = trackTangents[sim.nearestIdx];
+      const trackRight = trackRights[sim.nearestIdx];
+      const nextPt = trackPoints[(sim.nearestIdx + 1) % TRACK_SAMPLES];
+
+      const toBike = new THREE.Vector3().subVectors(sim.pos, trackPt);
+      const latDist = toBike.dot(trackRight);
+      const absLat = Math.abs(latDist);
+
+      let rollingDrag = 18;
+      let grip = 1.0;
+      if (absLat <= ROAD_HALF_WIDTH) {
+        sim.surface = 'ASPHALT';
+      } else if (absLat <= ROAD_HALF_WIDTH + 0.7) {
+        sim.surface = 'KERB';
+        rollingDrag = 35;
+        grip = 0.9;
+      } else {
+        sim.surface = 'GRASS';
+        rollingDrag = bike.offroadGrip > 0.8 ? (45 + sim.speed * 3) : (190 + sim.speed * 13);
+        grip = bike.offroadGrip;
+      }
+
+      if (absLat > 6.1) {
+        const sign = Math.sign(latDist);
+        sim.pos.addScaledVector(trackRight, (sign * 6.1) - latDist);
+        sim.speed *= 0.72;
+      }
+
+      const aeroDrag = bike.aero * sim.speed * sim.speed;
+      const brakeForce = sim.speed > 0.05 ? (sim.brake * bike.brakePow) * grip : 0;
+      const slopeSin = (nextPt.y - trackPt.y) / Math.max(0.1, nextPt.distanceTo(trackPt));
+      const fwdVec = new THREE.Vector3(-Math.sin(sim.heading), 0, -Math.cos(sim.heading));
+      const gravitySlope = -MASS * 9.81 * slopeSin * fwdVec.dot(trackTan);
+
+      const totalForce = driveForce + gravitySlope - aeroDrag - (sim.speed > 0 ? rollingDrag : 0) - brakeForce;
+      sim.speed += (totalForce / MASS) * dt;
+      if (sim.speed < 0) sim.speed = 0;
+
+      if (sim.gear > 0 && sim.clutchPulled < 0.3 && sim.engineRunning) {
+        const maxGearMs = ((bike.redlineRPM + 100) * wheelCirc) / (60 * totalRatio);
+        if (sim.speed > maxGearMs) {
+          sim.speed += (maxGearMs - sim.speed) * Math.min(1, dt * 12);
+        }
+      }
+
+      // Combine Keyboard, Analog Steer Pad, and Tilt Gyroscope!
+      const rawSteer = Math.max(-1, Math.min(1, kbSteer + analogTouch.steer + (tiltEnabled ? tiltSteerVal : 0)));
+      sim.steerInput += (rawSteer - sim.steerInput) * Math.min(1, dt * 10);
+
+      const turnAuth = Math.min(1, sim.speed / 4.0);
+      const maxLean = (bike.style === 'cruiser' ? 0.56 : 0.82) * Math.min(1, sim.speed / 10);
+      const targetLean = sim.steerInput * maxLean;
+      sim.leanAngle += (targetLean - sim.leanAngle) * Math.min(1, dt * 7.2);
+
+      const yawRate = (sim.leanAngle * 1.48) * turnAuth * (1 / (1 + sim.speed * 0.012));
+      sim.heading += yawRate * dt;
+
+      const distMoved = sim.speed * dt;
+      sim.odoKm += distMoved / 1000;
+      sim.pos.x += -Math.sin(sim.heading) * distMoved;
+      sim.pos.z += -Math.cos(sim.heading) * distMoved;
+      sim.pos.y = trackPt.y;
+
+      let targetPitch = 0;
+      const wheelieThreshold = bike.style === 'cruiser' ? 3200 : 1200;
+      if (sim.brake > 0.05 && sim.speed > 1.2) {
+        targetPitch = -sim.brake * 0.10;
+      } else if (driveForce > wheelieThreshold && sim.speed > 1.0) {
+        targetPitch = Math.min(0.36, (driveForce - wheelieThreshold) / 2800);
+      } else if (driveForce > 150) {
+        targetPitch = Math.min(0.05, driveForce / 14000);
+      }
+      sim.pitchAngle += (targetPitch - sim.pitchAngle) * Math.min(1, dt * 8.0);
+      sim.forkComp += ((sim.brake * 0.105 * (sim.speed > 0.8 ? 1 : 0)) - sim.forkComp) * Math.min(1, dt * 11);
+
+      sim.lapTime += dt;
+      if (sim.nearestIdx > TRACK_SAMPLES * 0.45 && sim.nearestIdx < TRACK_SAMPLES * 0.65) sim.passedHalfway = true;
+      if (sim.passedHalfway && sim.nearestIdx < 16) {
+        sim.lap++; sim.lapTime = 0; sim.passedHalfway = false;
+      }
+
+      bikeRoot.position.copy(sim.pos);
+      bikeRoot.rotation.y = sim.heading;
+      leanPivot.rotation.z = sim.leanAngle;
+      pitchPivot.rotation.x = sim.pitchAngle;
+
+      if (bikeModelRefs) {
+        bikeModelRefs.steerPivot.rotation.y = sim.steerInput * (sim.speed < 8 ? 0.34 : 0.10);
+        bikeModelRefs.frontSlider.position.y = sim.forkComp;
+
+        const wheelRot = (sim.speed / bike.wheelR) * dt;
+        bikeModelRefs.rearWheel.rotation.x -= wheelRot;
+        bikeModelRefs.frontWheel.rotation.x -= wheelRot;
+
+        bikeModelRefs.clutchLeverPivot.rotation.y = -sim.clutchPulled * 0.38;
+        bikeModelRefs.brakeLeverPivot.rotation.y = sim.brake * 0.38;
+        bikeModelRefs.gripR.rotation.x = -sim.throttle * 0.55;
+
+        bikeModelRefs.tailLight.material.color.setHex(sim.brake > 0.1 ? 0xff4444 : (sim.headLightOn ? 0xb91c1c : 0x550808));
+      }
+
+      if (sunLight.castShadow) {
+        sunLight.position.set(sim.pos.x + 110, sim.pos.y + 170, sim.pos.z + 85);
+        sunLight.target.position.copy(sim.pos);
+      }
+
+      const speedKmh = sim.speed * 3.6;
+      updateWindStreaks(dt, sim.speed);
+      updateDashTexture(sim.rpm, speedKmh, sim.gear, sim.clutchPulled, sim.engineRunning, sim.headLightOn, bike);
+      audio.update(sim.rpm, sim.throttle, sim.speed, sim.engineRunning, sim.cranking, sim.brake > 0.5, bike);
+    }
+
+    // =========================================================================
+    // 13. CAMERA & HUD RENDERING
+    // =========================================================================
+    const camPosSmooth = new THREE.Vector3(0, 2, 5);
+    const camLookSmooth = new THREE.Vector3(0, 1, -10);
+    const vignetteEl = document.getElementById('speed-vignette');
+
+    function updateCamera(dt) {
+      const bike = currentBike;
+      const speedKmh = sim.speed * 3.6;
+      const targetFov = 68 + Math.min(32, (speedKmh / 220) * 28 + Math.min(18, speedKmh / 6.5));
+      camera.fov += (Math.min(100, targetFov) - camera.fov) * Math.min(1, dt * 6.5);
+      camera.updateProjectionMatrix();
+
+      vignetteEl.style.opacity = Math.min(0.88, Math.max(0, (speedKmh - 42) / 90));
+
+      const vib = sim.surface === 'GRASS' ? 0.017 : (sim.surface === 'KERB' ? 0.009 : 0.0018);
+      const jitterY = (Math.random() - 0.5) * vib * Math.min(1, sim.speed / 7);
+
+      if (sim.cameraMode === 0) {
+        const localCam = new THREE.Vector3(0, bike.camY + jitterY, 0.08);
+        const localTarget = new THREE.Vector3(0, bike.camY - 0.20, -15);
+        const worldCam = localCam
+          .applyAxisAngle(new THREE.Vector3(1, 0, 0), sim.pitchAngle * 0.65)
+          .applyAxisAngle(new THREE.Vector3(0, 0, 1), sim.leanAngle * 0.78)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), sim.heading)
+          .add(sim.pos);
+        const worldTarget = localTarget
+          .applyAxisAngle(new THREE.Vector3(1, 0, 0), sim.pitchAngle * 0.5)
+          .applyAxisAngle(new THREE.Vector3(0, 0, 1), sim.leanAngle * 0.55)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), sim.heading)
+          .add(sim.pos);
+
+        camera.position.copy(worldCam);
+        camera.lookAt(worldTarget);
+        const qRoll = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sim.leanAngle * 0.52);
+        camera.quaternion.multiply(qRoll);
+      } else if (sim.cameraMode === 1) {
+        const desiredPos = new THREE.Vector3(0, bike.camY + 0.45 + jitterY, 3.45)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), sim.heading)
+          .add(sim.pos);
+        const desiredLook = new THREE.Vector3(0, bike.seatH + 0.18, -8)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), sim.heading)
+          .add(sim.pos);
+        camPosSmooth.lerp(desiredPos, Math.min(1, dt * 11));
+        camLookSmooth.lerp(desiredLook, Math.min(1, dt * 15));
+        camera.position.copy(camPosSmooth);
+        camera.lookAt(camLookSmooth);
+      } else {
+        const localCam = new THREE.Vector3(0, bike.seatH + 0.28 + jitterY, -0.25);
+        const localTarget = new THREE.Vector3(0, bike.seatH + 0.08, -18);
+        const worldCam = localCam
+          .applyAxisAngle(new THREE.Vector3(1, 0, 0), sim.pitchAngle * 0.8)
+          .applyAxisAngle(new THREE.Vector3(0, 0, 1), sim.leanAngle * 0.9)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), sim.heading)
+          .add(sim.pos);
+        const worldTarget = localTarget
+          .applyAxisAngle(new THREE.Vector3(1, 0, 0), sim.pitchAngle * 0.6)
+          .applyAxisAngle(new THREE.Vector3(0, 0, 1), sim.leanAngle * 0.7)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), sim.heading)
+          .add(sim.pos);
+
+        camera.position.copy(worldCam);
+        camera.lookAt(worldTarget);
+        const qRoll = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sim.leanAngle * 0.72);
+        camera.quaternion.multiply(qRoll);
+      }
+    }
+
+    const uiGear = document.getElementById('ui-gear');
+    const padGearVal = document.getElementById('pad-gear-val');
+    const uiSpeed = document.getElementById('ui-speed');
+    const uiRpm = document.getElementById('ui-rpm');
+    const uiTemp = document.getElementById('ui-temp');
+    const uiOdo = document.getElementById('ui-odo');
+    const uiSurface = document.getElementById('ui-surface');
+    const flagN = document.getElementById('flag-n');
+    const flagClutch = document.getElementById('flag-clutch');
+    const flagLight = document.getElementById('flag-light');
+    const flagStall = document.getElementById('flag-stall');
+    const flagWheelie = document.getElementById('flag-wheelie');
+    const lapInfo = document.getElementById('lap-info');
+
+    function updateHUD() {
+      const bike = currentBike;
+      const speedKmh = Math.round(sim.speed * 3.6);
+      const gearStr = sim.gear === 0 ? 'N' : sim.gear;
+
+      uiSpeed.textContent = speedKmh;
+      uiGear.textContent = gearStr;
+      uiGear.className = sim.gear === 0 ? 'gear-val' : 'gear-val in-gear';
+      padGearVal.textContent = gearStr;
+      padGearVal.className = sim.gear === 0 ? 'gear-pad-center' : 'gear-pad-center in-gear';
+
+      uiRpm.textContent = `${Math.round(sim.rpm)} RPM`;
+      uiTemp.textContent = `${Math.round(sim.engTemp)}°C`;
+      uiOdo.textContent = `${sim.odoKm.toFixed(2)} KM`;
+      uiSurface.textContent = sim.surface;
+
+      // Update Swipe Sliders & Steer Pad UI
+      renderThrotSlider(sim.throttle);
+      renderBrakeSlider(sim.brake);
+      renderClutchSlider(sim.clutchPulled);
+      if (window.updateSteerPadUI) window.updateSteerPadUI(sim.steerInput);
+
+      document.querySelectorAll('#ui-gear-ladder .g-pip').forEach(el => {
+        const g = Number(el.dataset.g);
+        el.className = 'g-pip' + (g === sim.gear ? (g === 0 ? ' active-n' : ' active-g') : '');
+      });
+
+      const rpmFrac = Math.min(1, sim.rpm / (bike.redlineRPM + 200));
+      for (let i = 0; i < 24; i++) {
+        const lit = (i / 24) < rpmFrac;
+        rpmSegEls[i].style.background = lit ? (i > 19 ? '#ef4444' : (i > 14 ? '#f59e0b' : '#38bdf8')) : '#1e293b';
+      }
+
+      flagN.className = sim.gear === 0 ? 'flag neutral-on' : 'flag';
+      flagClutch.className = sim.clutchPulled > 0.2 ? 'flag clutch-on' : 'flag';
+      flagLight.className = sim.headLightOn ? 'flag light-on' : 'flag';
+      flagStall.className = !sim.engineRunning ? 'flag stall' : 'flag';
+      flagWheelie.className = sim.pitchAngle > 0.12 ? 'flag wheelie-on' : 'flag';
+
+      if (sim.alertTimer > 0) {
+        alertBanner.textContent = sim.alertText;
+        alertBanner.style.display = 'block';
+      } else if (!sim.engineRunning && !sim.cranking && document.getElementById('start-overlay').style.display === 'none' && garageModal.style.display !== 'flex') {
+        alertBanner.textContent = 'ENGINE OFF — TAP [START] OR PRESS [X]';
+        alertBanner.style.display = 'block';
+      } else {
+        alertBanner.style.display = 'none';
+      }
+
+      const mins = String(Math.floor(sim.lapTime / 60)).padStart(2, '0');
+      const secs = (sim.lapTime % 60).toFixed(1).padStart(4, '0');
+      const leanDeg = Math.round(Math.abs(sim.leanAngle) * 180 / Math.PI);
+      lapInfo.textContent = `LAP ${sim.lap} | ${mins}:${secs} | LEAN ${leanDeg}°`;
+
+      drawMinimap();
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      updateTraffic(dt);
+      updatePhysics(dt);
+      updateCamera(dt);
+      updateHUD();
+      renderer.render(scene, camera);
+    }
+
+    resetBike();
+    requestAnimationFrame(animate);
+  })();
+  </script>
+</body>
+</html>
+```
